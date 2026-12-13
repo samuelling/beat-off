@@ -72,6 +72,7 @@ const MP_SERVER=(QS.get('server')||'wss://crush-commando-mp.samuelling.workers.d
 const ROOMCH='ABCDEFGHJKLMNPQRSTUVWXYZ',BOT=QS.has('bot');
 let mode='couch',mine=[0,1,2,3],rng=Math.random;
 const net={ws:null,code:'',id:null,n:0,peers:new Map(),lc:1,host:false,hostId:null,off:0,rtt:0,samples:[],seats:[],gid:0,startPerf:0,buf:'',err:'',ask:false,copied:-1e9,lastMove:'',moveT:0,scT:0};
+const dbg={pre:0,preLate:0,h:0,hOnBeat:0,hLate:0};
 const isLocal=i=>mine.includes(i);
 const scheme=i=>SCHEMES[Math.max(0,mine.indexOf(i))];
 const inGame=()=>!!song&&(state==='play'||state==='paused'||state==='results');
@@ -240,7 +241,7 @@ function buildLoopSong(bpm){
 }
 function loopPressed(p){
  if(state!=='play'||!song.layers||net.ask)return;
- const t=now(),L=song.layers.find(l=>l.p===p.i&&!l.armed&&t>=l.startT-.05);
+ const t=ht(),L=song.layers.find(l=>l.p===p.i&&!l.armed&&t>=l.startT-.05);
  if(!L){popups.push({x:p.x,y:p.y-60,txt:'nothing to loop',c:'#c9b3a6',t:0});return;}
  const Lb=L.L*song.bar;
  const Ls=t<=L.recEnd+.25?L.recEnd:L.recEnd+Math.ceil((t-L.recEnd)/Lb)*Lb;
@@ -272,7 +273,7 @@ function pumpLoops(t){
 }
 function startGame(){
  initAudio();if(!ac)return;ac.resume();
- mine=[0,1,2,3];setupGame(.35);
+ mine=[0,1,2,3];refreshAuto();setupGame(.35);
 }
 function setupGame(lead){
  if(levelI)song=buildLoopSong(TEMPOS[tempoI].bpm);else{song=buildSong(TEMPOS[tempoI].bpm);assign();}
@@ -284,6 +285,35 @@ function setupGame(lead){
  state='play';
 }
 const now=()=>ac?ac.currentTime-t0:0;
+/* What you hear lags what's scheduled by your speakers' delay (Bluetooth can add 150 ms or more).
+ Hits are judged, and cards drawn, on the time you hear; sound is still scheduled on now().
+ The delay is read from the browser, or set by the tap-along timing check, which also covers
+ keyboard and reaction lag and is kept in this browser. */
+const LAT={auto:0,cal:null};
+try{const v=parseFloat(localStorage.getItem('beatoff.lat'));if(isFinite(v))LAT.cal=v;}catch(_){}
+function refreshAuto(){if(ac)LAT.auto=Math.max(0,Math.min(.5,(ac.outputLatency||0)+(ac.baseLatency||0)));}
+const lat=()=>LAT.cal!=null?LAT.cal:LAT.auto;
+const ht=()=>now()-lat();
+const latLabel=()=>LAT.cal!=null?'timing set by check: '+Math.round(LAT.cal*1000)+' ms':'timing: automatic '+Math.round(LAT.auto*1000)+' ms';
+setInterval(refreshAuto,1000);
+const cal={prev:'menu',t0:0,beat:.6,n:16,taps:[],res:null,val:null};
+function openCal(){
+ initAudio();if(!ac)return;ac.resume();refreshAuto();
+ cal.prev=state;cal.taps=[];cal.res=null;cal.val=null;cal.t0=ac.currentTime+.8;state='calib';
+ for(let k=0;k<cal.n;k++){SND.kick(cal.t0+k*cal.beat,k%4?.7:1);SND.click(cal.t0+k*cal.beat,k%4?.5:.9);}
+}
+function calTap(ts){
+ if(cal.res)return;const tc=ac.currentTime-(performance.now()-ts)/1000,k=Math.round((tc-cal.t0)/cal.beat);
+ if(k<1||k>=cal.n)return;cal.taps.push(tc-(cal.t0+k*cal.beat));
+}
+function calFinish(){
+ const a=cal.taps.filter(x=>Math.abs(x)<cal.beat*.45).sort((x,y)=>x-y);
+ if(a.length<6){cal.res='Only '+a.length+' taps landed. Try again, tapping on each beat you hear.';return;}
+ const med=a[a.length>>1],spread=a[Math.floor(a.length*.8)]-a[Math.floor(a.length*.2)];
+ cal.val=Math.max(-.05,Math.min(.4,med));
+ cal.res='You hit '+Math.round(med*1000)+' ms after the beat (spread '+Math.round(spread*1000)+' ms).';
+}
+function calUse(v){LAT.cal=v;try{if(v==null)localStorage.removeItem('beatoff.lat');else localStorage.setItem('beatoff.lat',String(v));}catch(_){}state=cal.prev;}
 const mult=()=>Math.min(4,1+Math.floor(streak/8));
 
 /* ---------- online: rooms over the shared Cloudflare relay ----------
@@ -313,7 +343,7 @@ function applySeats(seats){
 function layFrom(a){const L={};INSTS.forEach((k,i)=>L[k]=Math.max(0,Math.min(SLOTS.length-1,a[i]|0)));return L;}
 function pushSt(){
  const ws=net.ws;if(!ws||ws.readyState!==1||!net.id)return;
- const s={lc:net.lc};if(net.host){s.lv=levelI;s.tp=tempoI;s.lay=INSTS.map(k=>menuLayout[k]);s.g=state==='play'?1:0;}
+ const s={lc:net.lc};if(!net.host&&net.samples.length)s.rtt=Math.round(net.rtt);if(net.host){s.lv=levelI;s.tp=tempoI;s.lay=INSTS.map(k=>menuLayout[k]);s.g=state==='play'?1:0;}
  ws.send(JSON.stringify({t:'st',s}));
 }
 function hostSt(){const h=net.peers.get(net.hostId);return h&&h.st||null;}
@@ -362,9 +392,11 @@ function onNet(m){
    if(!Array.isArray(r))continue;const i=r[0]|0;if(i<0||i>=nPlayers||isLocal(i))continue;const p=players[i];
    if(p.tx==null){p.x=+r[1]||0;p.y=+r[2]||0;}p.tx=+r[1]||0;p.ty=+r[2]||0;p.fx=(r[3]|0)/9;p.fy=(r[4]|0)/9;p.mv=r[5]?1:0;}
    break;
+  case 'pre':if(state==='play'&&e.gid===net.gid){const n=song.notes[e.n|0];if(n&&n.p===(e.p|0))preSchedule(n);}break;
+  case 'u':if(state==='play'&&e.gid===net.gid){const n=song.notes[e.n|0];if(n)unSchedule(n);}break;
   case 'h':if(state==='play'&&e.gid===net.gid){
    const n=song.notes[e.n|0],g=e.g;
-   if(n&&n.p===(e.p|0)&&!isLocal(n.p)&&(g==='perfect'||g==='great'||g==='ok'))applyHit(n.p,n,g);}
+   if(n&&n.p===(e.p|0)&&!isLocal(n.p)&&(g==='perfect'||g==='great'||g==='ok')){dbg.h++;if(n.sched)dbg.hOnBeat++;else dbg.hLate+=now()-n.t;applyHit(n.p,n,g);}}
    break;
   case 'L':if(state==='play'&&e.gid===net.gid&&song.layers){
    const L=song.layers[e.li|0];if(L&&!L.armed&&!isLocal(L.p)&&isFinite(e.Ls))armLoop(L,+e.Ls,!!e.on);}
@@ -380,10 +412,15 @@ function beginOnline(e){
  levelI=e.lv?1:0;tempoI=Math.max(0,Math.min(2,e.tp|0));
  if(Array.isArray(e.lay)&&e.lay.length===INSTS.length)menuLayout=layFrom(e.lay);
  net.seats=e.seats;applySeats(e.seats);net.gid=e.gid;net.ask=false;
- rng=mul(e.seed|0);setupGame(0);rng=Math.random;
+ refreshAuto();rng=mul(e.seed|0);setupGame(0);rng=Math.random;
  net.startPerf=e.T-net.off;reanchor(true);
 }
-function reanchor(force){const want=ac.currentTime+(net.startPerf-performance.now())/1000;if(force||Math.abs(want-t0)>.03)t0=want;}
+/* Keep the song on the host's clock. Small errors are slewed (at most 20 ms per second) so a
+ correction never makes a note jump; only a big error (a stalled tab) is fixed at once. */
+function reanchor(force,dt=0){
+ const want=ac.currentTime+(net.startPerf-performance.now())/1000,err=want-t0;
+ if(force||Math.abs(err)>.15)t0=want;else if(Math.abs(err)>.002)t0+=Math.sign(err)*Math.min(Math.abs(err),dt*.02);
+}
 function netStart(){
  if(!net.host||!net.ws||!net.id)return;
  initAudio();if(!ac)return;
@@ -414,7 +451,7 @@ function applyHit(i,n,g){
  const ps=stats.per[i];ps.hit++;ps.w+=g=='perfect'?1:g=='great'?.8:.5;
  const m0=mult();streak++;best=Math.max(best,streak);
  score+=({perfect:300,great:200,ok:100})[g]*mult();
- SND[n.inst](Math.max(ac.currentTime,t0+n.t),1,n.pitch);
+ if(!n.sched)SND[n.inst](Math.max(ac.currentTime,t0+n.t),1,n.pitch);
  const sp=stationPos(n.inst,n.t);
  popups.push({x:sp.x,y:sp.y-40,txt:g=='perfect'?'Perfect!':g=='great'?'Great':'OK',c:PCOL[i],t:0});
  burst(sp.x,sp.y,PCOL[i],g=='perfect'?18:10);stPulse[n.inst]=1;
@@ -427,7 +464,7 @@ function actPressed(p){
  initAudio();if(!ac)return;
  if(net.ask)return;
  if(state==='play'){
-  const t=now();let bn=null,bd=1e9;
+  const t=ht();let bn=null,bd=1e9;
   for(const n of song.byP[p.i]){
    if(n.t>t+W_OK)break;if(n.j||n.kind)continue;const d=Math.abs(n.t-t);if(d>W_OK)continue;
    const sp=stationPos(n.inst,n.t);if(Math.hypot(p.x-sp.x,p.y-sp.y)>RANGE)continue;
@@ -456,6 +493,13 @@ addEventListener('keydown',e=>{
  if(BLOCK.has(e.code))e.preventDefault();
  if(e.repeat)return;
  keys.add(e.code);
+ if(state==='calib'){
+  if(e.code==='Escape'){state=cal.prev;return;}
+  if(cal.res){if(e.code==='Enter'&&cal.val!=null)calUse(cal.val);else if(e.code==='KeyR')openCal();return;}
+  if(e.code==='Space'||SCHEMES.some(s=>s.act.includes(e.code)))calTap(e.timeStamp);
+  return;
+ }
+ if(e.code==='KeyK'&&(state==='menu'||state==='lobby')){openCal();return;}
  if(state==='join'){
   if(/^Key[A-Z]$/.test(e.code)&&net.buf.length<4){const c=e.code.slice(3);if(ROOMCH.includes(c))net.buf+=c;}
   else if(e.code==='Backspace')net.buf=net.buf.slice(0,-1);
@@ -548,19 +592,48 @@ function update(dt){
  parts=parts.filter(q=>q.l>0);
  for(const q of popups)q.t+=dt;popups=popups.filter(q=>q.t<.9);
  if(banner){banner.t+=dt;if(banner.t>1.6)banner=null;}
+ if(state==='calib'&&!cal.res&&ac&&ac.currentTime>cal.t0+cal.n*cal.beat+.3)calFinish();
  if(state!=='play')return;
- if(mode==='online')reanchor(false);
- const t=now();
- if(BOT)for(const i of mine){if(i>=nPlayers)continue;const p=players[i],n=nextFor(i,t);
-  if(n){const sp=stationPos(n.inst,n.t);if(n.t-t<song.bar){p.x=sp.x;p.y=sp.y+(sp.y>600?-40:40);}if(Math.abs(n.t-t)<.025)actPressed(p);}
-  if(song.layers)for(const L of song.layers)if(L.p===i&&!L.armed&&t>=L.recEnd-.05&&t<song.loopEnd)loopPressed(p);}
+ if(mode==='online')reanchor(false,dt);
+ const t=now(),th=t-lat();
+ if(BOT)for(const i of mine){if(i>=nPlayers)continue;const p=players[i],n=nextFor(i,th);
+  if(n){const sp=stationPos(n.inst,n.t);if(n.t-th<song.bar){p.x=sp.x;p.y=sp.y+(sp.y>600?-40:40);}if(Math.abs(n.t-th)<.025)actPressed(p);}
+  if(song.layers)for(const L of song.layers)if(L.p===i&&!L.armed&&th>=L.recEnd-.05&&th<song.loopEnd)loopPressed(p);}
+ if(mode==='online')preTick(t,th);
  while(bi<song.back.length&&t0+song.back[bi].t<ac.currentTime+.12){const ev=song.back[bi++];ev.f(Math.max(ac.currentTime,t0+ev.t));}
  if(song.layers)pumpLoops(t);
  const A=song.assigned,GR=mode==='online'?.6:0;
- while(mi<A.length&&A[mi].t+W_OK+GR<t){const n=A[mi++];if(!n.j)markMiss(n);}
- if(GR)for(let q=mi;q<A.length&&A[q].t+W_OK<t;q++){const n=A[q];if(!n.j&&isLocal(n.p))markMiss(n);}
- if(t>song.end)state='results';
+ while(mi<A.length&&A[mi].t+W_OK+GR<th){const n=A[mi++];if(!n.j)markMiss(n);}
+ if(GR)for(let q=mi;q<A.length&&A[q].t+W_OK<th;q++){const n=A[q];if(!n.j&&isLocal(n.p))markMiss(n);}
+ if(th>song.end)state='results';
 }
+/* Teammates' notes on the beat: when one of my chefs is standing at the station for their
+ next note a little before it's due, tell the others so they can schedule that drum at its exact
+ time instead of when my hit arrives. Walking away before the beat cancels it. The lead covers
+ the slowest trip between me and any teammate, measured from everyone's ping to the host. */
+function leadTime(){
+ let mx=0;for(const p of net.peers.values())mx=Math.max(mx,+(p.st&&p.st.rtt)||0);
+ const me=net.host?0:net.rtt;return Math.max(.08,Math.min(.4,((me+mx)/2+50)/1000));
+}
+function preTick(t,th){
+ const LA=leadTime();
+ for(const i of mine){
+  if(i>=nPlayers)continue;const p=players[i];
+  for(const n of song.byP[i]){
+   if(n.kind||n.j)continue;if(n.t<th-W_OK)continue;if(n.t-t>LA)break;
+   const sp=stationPos(n.inst,n.t),near=Math.hypot(p.x-sp.x,p.y-sp.y)<=RANGE;
+   if(near&&!n.pre&&n.t-t>-.02){n.pre=1;send({k:'pre',gid:net.gid,n:n.id,p:i});}
+   else if(!near&&n.pre&&n.t-t>.01&&Math.hypot(p.x-sp.x,p.y-sp.y)>RANGE+15){n.pre=0;send({k:'u',gid:net.gid,n:n.id});}
+  }
+ }
+}
+function preSchedule(n){
+ if(n.j||n.sched||isLocal(n.p))return;const at=t0+n.t;dbg.pre++;if(at<ac.currentTime+.005){dbg.preLate++;return;}
+ const gate=gn(),m0=master;gate.connect(master);master=gate;
+ try{SND[n.inst](at,1,n.pitch);}finally{master=m0;}
+ n.gate=gate;n.sched=at;
+}
+function unSchedule(n){if(n.gate&&!n.j&&ac.currentTime<n.sched-.003){n.gate.gain.setValueAtTime(0,ac.currentTime);n.gate=null;n.sched=0;}}
 
 /* ---------- drawing ---------- */
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);}
@@ -652,7 +725,7 @@ function loopTip(t){
 function drawWorld(){
  drawRoom();
  const playing=inGame();
- const t=playing?Math.max(-1,now()):0;
+ const t=playing?Math.max(-1,ht()):0;
  if(playing){
   for(let i=0;i<nPlayers;i++){
    const n=nextFor(i,t);if(!n||n.t-t>song.bar*2)continue;const sp=stationPos(n.inst,n.t);
@@ -697,7 +770,7 @@ function drawSide(){
   }
   return;
  }
- const t=now();
+ const t=ht();
  txt(score.toLocaleString('en-US'),X+24,78,40,'#fff3dc','left',700);
  txt('x'+mult(),W-24,72,30,mult()>1?'#ffd77a':'#8f7a8a','right',700);
  txt('streak '+streak,W-24,100,15,'#c9b3a6','right',400);
@@ -750,7 +823,8 @@ function drawMenu(){
   txt('P'+(i+1),200,y,17,PCOL[i],'left',700);txt(SCHEMES[i].label+(levelI?' · '+SCHEMES[i].lk+' loop':''),245,y,17,'#fbeee0','left',400);
  }
  button(330,540,300,50,'Start  (Enter)',true,startGame);
- txt('1–4 set players · T changes tempo',480,600,13,'#c9b3a6','center',400);
+ button(650,543,160,44,'Timing  (K)',false,openCal);
+ txt('1–4 set players · T changes tempo · '+latLabel(),480,600,13,'#c9b3a6','center',400);
 }
 function modePills(y){
  button(330,y,145,36,'Couch',mode==='couch',()=>{mode='couch';mine=[0,1,2,3];net.err='';});
@@ -767,8 +841,26 @@ function drawOnlineMenu(){
  txt(net.lc>1?'W A S D and Arrows':'W A S D or a gamepad',490,350,16,'#c9b3a6','left',400);
  button(170,410,300,56,'Create a room  (Enter)',true,createRoom);
  button(490,410,300,56,'Join a room  (J)',false,openJoin);
- if(net.err)txt(net.err,480,500,17,'#ff8a80','center',600);
- txt('You get a 4-letter code and a link to send your friends.',480,560,15,'#c9b3a6','center',400);
+ if(net.err)txt(net.err,480,494,17,'#ff8a80','center',600);
+ txt('You get a 4-letter code and a link to send your friends.',480,526,15,'#c9b3a6','center',400);
+ button(380,548,200,38,'Timing check  (K)',false,openCal);
+ txt(latLabel(),480,598,13,'#c9b3a6','center',400);
+}
+function drawCalib(){
+ cx.fillStyle='#2a1a2e';rr(230,150,500,420,22);cx.fill();overlay(230,150,500,420);
+ txt('Timing check',480,200,38,'#ffd77a','center',700);
+ txt('Tap E, Space or / on every beat you hear.',480,244,17,'#e9cdb8','center',400);
+ txt('Use the speakers or headphones you will play with.',480,270,15,'#c9b3a6','center',400);
+ const k=ac?Math.floor((ac.currentTime-cal.t0)/cal.beat):-1;
+ for(let i=0;i<cal.n;i++){cx.fillStyle=i<=k?'#ffd77a':'#463048';cx.beginPath();cx.arc(300+i*24,316,8,0,6.283);cx.fill();}
+ txt(cal.taps.length+' taps',480,350,16,'#fbeee0','center',600);
+ if(cal.res){
+  txt(cal.res,480,392,15,'#fff3dc','center',400);
+  if(cal.val!=null)button(260,430,140,46,'Use it  (Enter)',true,()=>calUse(cal.val));
+  button(410,430,140,46,'Again  (R)',false,openCal);
+  button(560,430,140,46,'Automatic',LAT.cal==null,()=>calUse(null));
+ }else txt(k<0?'Get ready…':'Listening…',480,400,18,'#c9b3a6','center',400);
+ button(380,500,200,40,'Back  (Esc)',false,()=>state=cal.prev);
 }
 function drawJoin(){
  overlay(230,190,500,330);
@@ -806,8 +898,9 @@ function drawLobby(){
  if(h)button(330,494,300,52,'Start  (Enter)',true,netStart);
  else{const hs=hostSt();txt(hs&&hs.g?'A round is on. You join the next one.':'Waiting for the host to start…',480,520,20,'#fff3dc','center',600);}
  button(330,562,300,40,'Leave room',false,toMenu);
+ button(650,562,160,40,'Timing  (K)',false,openCal);
  const sync=h?'You are the host':net.samples.length?'In sync with the host · ping '+Math.round(net.rtt)+' ms':'Syncing clocks…';
- txt(sync+(!ac||ac.state!=='running'?'  ·  click here to turn on sound':''),480,628,14,'#c9b3a6','center',400);
+ txt(sync+' · teammates lead '+Math.round(leadTime()*1000)+' ms · '+latLabel()+(!ac||ac.state!=='running'?' · click to turn on sound':''),480,628,13,'#c9b3a6','center',400);
 }
 function drawAsk(){overlay(280,250,400,200);txt('Leave the room?',480,298,32,'#ffd77a','center',700);txt('The song keeps playing',480,330,15,'#c9b3a6','center',400);button(310,370,170,44,'Keep playing  (Esc)',true,()=>net.ask=false);button(490,370,160,44,'Leave  (Q)',false,toMenu);}
 function drawPause(){overlay(280,240,400,220);txt('Paused',480,295,44,'#ffd77a','center',700);button(330,335,300,46,'Resume  (Esc)',true,togglePause);button(330,395,300,46,'Quit to menu  (Q)',false,()=>{ac.resume();state='menu';});}
@@ -840,6 +933,7 @@ function draw(){
  if(state==='menu')(mode==='online'?drawOnlineMenu:drawMenu)();
  else if(state==='join')drawJoin();else if(state==='connecting')drawConnecting();else if(state==='lobby')drawLobby();
  else if(state==='paused')drawPause();else if(state==='results')drawResults();
+ else if(state==='calib'){if(cal.prev==='lobby')drawLobby();else if(cal.prev==='menu')(mode==='online'?drawOnlineMenu:drawMenu)();btns=[];drawCalib();}
  if(state==='play'&&net.ask)drawAsk();
 }
 menuLayout=randomLayout(null);
@@ -847,7 +941,7 @@ let last=performance.now();
 function frame(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;pollPads();update(dt);netTick(ts);draw();requestAnimationFrame(frame);}
 if(QS.has('debug'))window.__bo=()=>({state,mode,nPlayers,mine,host:net.host,off:net.off,rtt:net.rtt,score,streak,miss:stats&&stats.miss,t:inGame()?now():null,
  sig:song?song.byP.map(a=>a.filter(n=>!n.kind).map(n=>n.id).join(',')).join('|'):'',seats:net.seats,lay:INSTS.map(k=>menuLayout[k]).join(','),
- hits:song?song.notes.filter(n=>n.j&&n.j!=='miss').length:0,ps:players.slice(0,nPlayers).map(p=>[p.x|0,p.y|0]),perf:performance.now()});
+ hits:song?song.notes.filter(n=>n.j&&n.j!=='miss').length:0,ps:players.slice(0,nPlayers).map(p=>[p.x|0,p.y|0]),perf:performance.now(),dbg,lat:lat(),lead:leadTime()});
 {const rc=(QS.get('room')||'').toUpperCase();if(/^[A-Z]{4}$/.test(rc)&&[...rc].every(c=>ROOMCH.includes(c))){mode='online';net.buf=rc;state='join';}}
 fit();
 (document.fonts?document.fonts.load('600 20px Fredoka').catch(()=>{}):Promise.resolve()).finally(()=>requestAnimationFrame(frame));
