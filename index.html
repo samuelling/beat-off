@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2a0e19">
 <title>Beat-Off</title>
 <meta name="description" content="A couch co-op rhythm game set in a busy kitchen, where one to four players run between drum stations instead of cooking. Cards in the corner show each player's next instrument and a shrinking timer; hitting the station exactly on time plays the drum and builds a shared groove and score. A second level adds a looper: record a bar of your instrument, loop it, and run to the next instrument to layer up the song. Play on one keyboard or online with friends in a room.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,10 +18,47 @@ canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:
 canvas:focus-visible{box-shadow:0 0 0 3px #ffc531}
 p{margin:0;max-width:1000px;text-align:center;color:#e9cdb8;font-size:15px}
 b{color:#ffd77a;font-weight:600}
+/* touch (iPhone / iPad): a floating stick on the left, Hit and Loop on the right */
+body.touch{height:100dvh;min-height:0;justify-content:flex-start;gap:8px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+body.touch p{display:none}
+body.touch .frame{width:min(100%,calc((100dvh - 12px)*16/9));min-width:0;padding:4px;border-radius:12px;flex:none}
+#touch{width:100%;flex:1;min-height:150px;display:flex;align-items:center;gap:12px;touch-action:none}
+#touch[hidden]{display:none}
+#stickzone{flex:1;align-self:stretch;position:relative;border-radius:18px;background:#ffffff0a;touch-action:none}
+#stick{position:absolute;left:50%;top:50%;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;background:#ffffff1a;border:2px solid #ffffff40;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#fbeee0;box-shadow:0 4px 12px #0006}
+#btns{display:flex;gap:16px;align-items:center;padding-right:6px}
+#btns button{font:700 20px Fredoka,system-ui,sans-serif;border:0;border-radius:50%;color:#2a1a2e;touch-action:none;box-shadow:0 6px 0 #0005}
+#btns button:active{transform:translateY(3px);box-shadow:0 3px 0 #0005}
+#bHit{width:118px;height:118px;background:var(--pc,#ff5a4e)}
+#bLoop{width:76px;height:76px;background:#fbeee0}
+#bMenu{position:fixed;z-index:4;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:44px;height:44px;border-radius:12px;border:0;background:#2a1a2ecc;color:#fbeee0;font:700 20px Fredoka,sans-serif}
+@media (orientation:landscape){
+ body.touch #touch{position:fixed;left:0;right:0;bottom:0;height:48vh;pointer-events:none;padding:0 max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+ body.touch #stickzone{flex:0 0 40%;background:none;pointer-events:auto}
+ body.touch #btns{margin-left:auto;pointer-events:auto;opacity:.88}
+}
+#bTalk{position:fixed;z-index:4;top:max(8px,env(safe-area-inset-top));right:calc(max(8px,env(safe-area-inset-right)) + 52px);height:44px;padding:0 14px;border-radius:12px;border:2px solid #ffd77a;background:#2a1a2ecc;color:#ffd77a;font:600 16px Fredoka,sans-serif;display:flex;align-items:center;gap:3px;touch-action:none;-webkit-user-select:none;user-select:none}
+body:not(.touch) #bTalk{right:max(8px,env(safe-area-inset-right))}
+#bTalk[hidden]{display:none}
+#bTalk span{margin-left:6px}
+#bTalk i{width:4px;height:8px;border-radius:2px;background:currentColor;opacity:.5}
+#bTalk.on{background:#ffd77a;color:#2a1a2e}
+#bTalk.live i{opacity:1;animation:tb .5s ease-in-out infinite alternate}
+#bTalk.live i:nth-child(2){animation-delay:.15s}#bTalk.live i:nth-child(3){animation-delay:.3s}
+@keyframes tb{to{height:18px}}
+@media (prefers-reduced-motion:reduce){#bTalk.live i{animation:none;height:14px}}
+#codein{position:fixed;z-index:5;left:50%;top:30%;transform:translate(-50%,-50%);width:230px;font:700 40px Fredoka,sans-serif;text-align:center;letter-spacing:.3em;text-transform:uppercase;border-radius:14px;border:3px solid #ffd77a;background:#2a1a2e;color:#fff3dc;padding:8px}
+#codein[hidden]{display:none}
 </style>
 </head>
 <body>
 <div class="frame"><canvas id="game" tabindex="0" aria-label="Beat-Off game"></canvas></div>
+<div id="touch" hidden><div id="stickzone"><div id="stick"><div id="knob"></div></div></div><div id="btns"><button id="bLoop" type="button">Loop</button><button id="bHit" type="button">Hit</button></div></div>
+<button id="bMenu" type="button" aria-label="Menu" hidden>☰</button>
+<button id="bTalk" type="button" aria-pressed="false" hidden><i></i><i></i><i></i><span>Talk</span></button>
+<input id="codein" hidden maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code">
 <p>Click the game, pick a level, players and tempo, then press <b>Enter</b>. Move with your keys, stand at the station on your card and hit <b>exactly when its bar runs out</b>. In Level 2, press your <b>loop key</b> to keep a part playing while you move on. <b>Esc</b> pauses. Gamepads work too: stick to move, A to hit, B or X to loop. Choose <b>Online</b> to make a room and send friends the link.</p>
 <script>
 {
@@ -71,7 +110,7 @@ const QS=new URLSearchParams(location.search);
 const MP_SERVER=(QS.get('server')||'wss://crush-commando-mp.samuelling.workers.dev').replace(/\/$/,'');
 const ROOMCH='ABCDEFGHJKLMNPQRSTUVWXYZ',BOT=QS.has('bot');
 let mode='couch',mine=[0,1,2,3],rng=Math.random;
-const net={ws:null,code:'',id:null,n:0,peers:new Map(),lc:1,host:false,hostId:null,off:0,rtt:0,samples:[],seats:[],gid:0,startPerf:0,buf:'',err:'',ask:false,copied:-1e9,lastMove:'',moveT:0,scT:0};
+const net={ws:null,code:'',id:null,n:0,peers:new Map(),lc:1,snd:true,host:false,hostId:null,off:0,rtt:0,samples:[],seats:[],gid:0,startPerf:0,buf:'',err:'',ask:false,copied:-1e9,lastMove:'',moveT:0,scT:0};
 const dbg={pre:0,preLate:0,h:0,hOnBeat:0,hLate:0};
 const isLocal=i=>mine.includes(i);
 const scheme=i=>SCHEMES[Math.max(0,mine.indexOf(i))];
@@ -292,7 +331,17 @@ const now=()=>ac?ac.currentTime-t0:0;
 const LAT={auto:0,cal:null};
 try{const v=parseFloat(localStorage.getItem('beatoff.lat'));if(isFinite(v))LAT.cal=v;}catch(_){}
 function refreshAuto(){if(ac)LAT.auto=Math.max(0,Math.min(.5,(ac.outputLatency||0)+(ac.baseLatency||0)));}
-const lat=()=>LAT.cal!=null?LAT.cal:LAT.auto;
+const ownLat=()=>LAT.cal!=null?LAT.cal:LAT.auto;
+/* A screen with its sound off (a phone used as a controller next to the big screen) judges on
+ the timing of the screen whose speakers the room is listening to: the earliest joiner with sound on. */
+function soundSource(){for(const m of members()){if(m.id===net.id)continue;const s=(net.peers.get(m.id)||{}).st;if(s&&s.snd!==0&&isFinite(s.lat))return s;}return null;}
+const lat=()=>{if(mode==='online'&&!net.snd&&net.id){const s=soundSource();if(s)return Math.max(-.05,Math.min(.5,+s.lat));}return ownLat();};
+function soundTick(){
+ if(!ac||!master)return;
+ const off=mode==='online'&&!net.snd&&state!=='calib',want=off?0:.75*(talk.ducked?DUCK:1);
+ if(Math.abs(master.gain.value-want)>.01&&want!==soundTick.w){soundTick.w=want;master.gain.cancelScheduledValues(ac.currentTime);master.gain.setTargetAtTime(want,ac.currentTime,talk.ducked?.04:.35);}
+ if(talk.bus)talk.bus.gain.value=off?0:1;
+}
 const ht=()=>now()-lat();
 const latLabel=()=>LAT.cal!=null?'timing set by check: '+Math.round(LAT.cal*1000)+' ms':'timing: automatic '+Math.round(LAT.auto*1000)+' ms';
 setInterval(refreshAuto,1000);
@@ -325,7 +374,7 @@ const mult=()=>Math.min(4,1+Math.floor(streak/8));
 function send(e,to){const ws=net.ws;if(!ws||ws.readyState!==1||!net.id)return;const o={t:'ev',e};if(to)o.to=to;ws.send(JSON.stringify(o));}
 function members(){
  const a=[{id:net.id,n:net.n,lc:net.lc}];
- for(const p of net.peers.values())a.push({id:p.id,n:p.n,lc:Math.max(1,Math.min(2,(p.st&&p.st.lc)|0||1))});
+ for(const p of net.peers.values()){const v=p.st&&p.st.lc;a.push({id:p.id,n:p.n,lc:v===0?0:Math.max(1,Math.min(2,v|0||1))});}
  return a.sort((x,y)=>x.n-y.n);
 }
 function refreshSeats(){
@@ -343,7 +392,7 @@ function applySeats(seats){
 function layFrom(a){const L={};INSTS.forEach((k,i)=>L[k]=Math.max(0,Math.min(SLOTS.length-1,a[i]|0)));return L;}
 function pushSt(){
  const ws=net.ws;if(!ws||ws.readyState!==1||!net.id)return;
- const s={lc:net.lc};if(!net.host&&net.samples.length)s.rtt=Math.round(net.rtt);if(net.host){s.lv=levelI;s.tp=tempoI;s.lay=INSTS.map(k=>menuLayout[k]);s.g=state==='play'?1:0;}
+ const s={lc:net.lc,snd:net.snd?1:0,lat:Math.round(ownLat()*1000)/1000};if(!net.host&&net.samples.length)s.rtt=Math.round(net.rtt);if(net.host){s.lv=levelI;s.tp=tempoI;s.lay=INSTS.map(k=>menuLayout[k]);s.g=state==='play'?1:0;}
  ws.send(JSON.stringify({t:'st',s}));
 }
 function hostSt(){const h=net.peers.get(net.hostId);return h&&h.st||null;}
@@ -352,12 +401,17 @@ function adoptHost(){
  if(s.lv===0||s.lv===1)levelI=s.lv;if(s.tp>=0&&s.tp<3)tempoI=s.tp|0;
  if(Array.isArray(s.lay)&&s.lay.length===INSTS.length)menuLayout=layFrom(s.lay);
 }
+function lcHint(){return net.lc===0?'big screen only, players on phones':TUI.on?(net.lc>1?'touch + keyboard':'touch controls'):(net.lc>1?'W A S D and Arrows':'W A S D or a gamepad');}
 function shareLink(){return location.origin+location.pathname+'?room='+net.code;}
-function copyLink(){try{navigator.clipboard.writeText(shareLink()).then(()=>net.copied=performance.now(),()=>{});}catch(_){}}
+function copyLink(){
+ const url=shareLink();
+ if(TUI.on&&navigator.share){navigator.share({title:'Beat-Off room '+net.code,url}).catch(()=>{});return;}
+ try{navigator.clipboard.writeText(url).then(()=>net.copied=performance.now(),()=>{});}catch(_){}
+}
 function createRoom(){let c='';for(let i=0;i<4;i++)c+=ROOMCH[Math.random()*ROOMCH.length|0];netConnect(c);}
 function openJoin(){net.buf='';net.err='';state='join';}
 function netConnect(code){
- netClose();initAudio();
+ talkReset();netClose();initAudio();
  Object.assign(net,{code,err:'',id:null,host:false,hostId:null,off:0,rtt:0,samples:[],seats:[],ask:false});net.peers.clear();
  mode='online';state='connecting';
  let ws;try{ws=new WebSocket(MP_SERVER+'/room/beatoff-'+code.toLowerCase());}catch(e){net.err='Could not reach the game server';state='menu';return;}
@@ -369,15 +423,15 @@ function netConnect(code){
 }
 function netClose(){const ws=net.ws;net.ws=null;if(ws)try{ws.close();}catch(_){}}
 function toMenu(){
- netClose();state='menu';nPlayers=2;mine=[0,1,2,3];net.ask=false;net.id=null;net.peers.clear();
+ talkReset();netClose();state='menu';nPlayers=2;mine=[0,1,2,3];net.ask=false;net.id=null;net.peers.clear();
  if(ac&&ac.state==='suspended')ac.resume();
  const sv=QS.get('server');try{history.replaceState(null,'',location.pathname+(sv?'?server='+encodeURIComponent(sv):''));}catch(_){}
 }
 function backToLobby(){state='lobby';refreshSeats();adoptHost();pushSt();}
 function onNet(m){
  if(m.t==='welcome'){net.id=m.id;net.n=m.n;for(const p of m.peers||[])net.peers.set(p.id,{id:p.id,n:p.n,st:p.st});state='lobby';refreshSeats();pushSt();adoptHost();return;}
- if(m.t==='join'){net.peers.set(m.id,{id:m.id,n:m.n,st:m.st});refreshSeats();if(net.host)pushSt();return;}
- if(m.t==='leave'){net.peers.delete(m.id);refreshSeats();adoptHost();return;}
+ if(m.t==='join'){net.peers.set(m.id,{id:m.id,n:m.n,st:m.st});refreshSeats();if(net.host)pushSt();if(talk.track)attachMic(pcFor(m.id));return;}
+ if(m.t==='leave'){net.peers.delete(m.id);dropTalkPeer(m.id);refreshSeats();adoptHost();return;}
  if(m.t==='st'){const p=net.peers.get(m.id);if(p)p.st=m.s;refreshSeats();adoptHost();return;}
  if(m.t!=='ev'||!m.e||typeof m.e!=='object')return;
  const e=m.e,from=m.id;
@@ -392,6 +446,8 @@ function onNet(m){
    if(!Array.isArray(r))continue;const i=r[0]|0;if(i<0||i>=nPlayers||isLocal(i))continue;const p=players[i];
    if(p.tx==null){p.x=+r[1]||0;p.y=+r[2]||0;}p.tx=+r[1]||0;p.ty=+r[2]||0;p.fx=(r[3]|0)/9;p.fy=(r[4]|0)/9;p.mv=r[5]?1:0;}
    break;
+  case 'sdp':onSdp(from,e);break;
+  case 'ice':if(e.ice&&typeof e.ice==='object')onIce(from,e);break;
   case 'pre':if(state==='play'&&e.gid===net.gid){const n=song.notes[e.n|0];if(n&&n.p===(e.p|0))preSchedule(n);}break;
   case 'u':if(state==='play'&&e.gid===net.gid){const n=song.notes[e.n|0];if(n)unSchedule(n);}break;
   case 'h':if(state==='play'&&e.gid===net.gid){
@@ -424,7 +480,7 @@ function reanchor(force,dt=0){
 function netStart(){
  if(!net.host||!net.ws||!net.id)return;
  initAudio();if(!ac)return;
- refreshSeats();
+ refreshSeats();if(!net.seats.length)return;
  const e={k:'go',gid:(Math.random()*1e9)|0,seed:(Math.random()*4294967296)|0,lv:levelI,tp:tempoI,lay:INSTS.map(k=>menuLayout[k]),seats:net.seats,T:performance.now()+2500};
  send(e);beginOnline(e);pushSt();
 }
@@ -440,6 +496,105 @@ function netTick(ts){
 setInterval(()=>{const ws=net.ws;if(ws&&ws.readyState===1)ws.send('ping');},20000);
 setInterval(()=>{if(net.ws&&net.id&&!net.host&&net.hostId)send({k:'tp',c:performance.now()},net.hostId);},600);
 setInterval(()=>{if(net.ws&&net.id)pushSt();},3000);
+/* ---------- talk: voice chat, ported from MEGAjam's Talkback ----------
+ Voices ride WebRTC audio (Opus, echo cancellation, noise suppression, auto gain) straight between
+ browsers; only the handshake goes through the relay, cut into pieces to fit its message size.
+ Voice needs no lockstep timing: ~150 ms is fine. Each voice comes from its chef's place in the
+ kitchen (left to right in stereo), and the music dips a little while anyone talks.
+ The mic only sends while you talk (hold V or the Talk button, or tap to leave it open), and it is
+ fully released a few seconds after you stop, when the page goes to the background, or when you leave. */
+const ICE=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];
+const TALK_RMS=.012,DUCK=.6,SIG_CHUNK=1200;
+const talk={stream:null,track:null,open:false,stopT:0,pcs:new Map(),voices:new Map(),mine:null,ducked:false,err:'',bus:null,downAt:0,wasOpen:false,busy:false};
+function attachMic(p){
+ if(!talk.track)return;
+ if(p.sender){if(p.sender.track!==talk.track)p.sender.replaceTrack(talk.track).catch(()=>{});}
+ else try{p.sender=p.pc.addTrack(talk.track,talk.stream);}catch(_){}
+}
+function pcFor(id){
+ let p=talk.pcs.get(id);if(p)return p;
+ const pc=new RTCPeerConnection({iceServers:ICE});
+ p={pc,id,making:false,pend:[],sender:null,chunks:{}};talk.pcs.set(id,p);
+ pc.onicecandidate=e=>{if(e.candidate)send({k:'ice',ice:e.candidate.toJSON()},id);};
+ pc.onnegotiationneeded=async()=>{try{p.making=true;await pc.setLocalDescription();sendSdp(id,pc.localDescription.toJSON());}catch(_){}finally{p.making=false;}};
+ pc.ontrack=e=>voiceIn(id,e.track,e.streams[0]);
+ attachMic(p);return p;
+}
+function sendSdp(id,sdp){
+ const s=JSON.stringify(sdp),n=Math.ceil(s.length/SIG_CHUNK),c=Math.random().toString(36).slice(2,8);
+ for(let i=0;i<n;i++)send({k:'sdp',c,i,n,s:s.slice(i*SIG_CHUNK,(i+1)*SIG_CHUNK)},id);
+}
+async function onSdp(from,e){
+ if(typeof e.s!=='string'||!(e.n>0&&e.n<20))return;
+ const p=pcFor(from),c=p.chunks[e.c]||(p.chunks[e.c]={n:e.n,got:0,parts:[]});
+ if(c.parts[e.i]==null){c.parts[e.i]=e.s;c.got++;}if(c.got<c.n)return;delete p.chunks[e.c];
+ let sdp;try{sdp=JSON.parse(c.parts.join(''));}catch(_){return;}
+ const pc=p.pc;
+ try{
+  const collision=sdp.type==='offer'&&(p.making||pc.signalingState!=='stable');
+  if(collision&&String(net.id)<String(from))return;   // the smaller id is impolite: its own offer wins
+  await pc.setRemoteDescription(sdp);
+  if(sdp.type==='offer'){await pc.setLocalDescription();sendSdp(from,pc.localDescription.toJSON());}
+  for(const x of p.pend.splice(0))await pc.addIceCandidate(x).catch(()=>{});
+ }catch(_){}
+}
+function onIce(from,e){const p=pcFor(from);if(p.pc.remoteDescription)p.pc.addIceCandidate(e.ice).catch(()=>{});else p.pend.push(e.ice);}
+function voiceBus(){if(!talk.bus){talk.bus=gn();talk.bus.connect(ac.destination);}return talk.bus;}
+function voiceIn(id,track,stream){
+ initAudio();if(!ac||track.kind!=='audio')return;dropVoice(id);
+ const ms=stream||new MediaStream([track]);
+ const el=new Audio();el.muted=true;el.playsInline=true;el.srcObject=ms;el.play?.().catch(()=>{});   // Chrome only feeds a remote stream to Web Audio while an element plays it
+ let src;try{src=ac.createMediaStreamSource(ms);}catch(_){el.muted=false;talk.voices.set(id,{el,level:0});return;}
+ const pan=ac.createStereoPanner(),g=gn(),an=ac.createAnalyser();an.fftSize=512;g.gain.value=1.4;
+ src.connect(an);src.connect(pan).connect(g).connect(voiceBus());
+ const v={el,src,pan,g,an,buf:new Float32Array(512),level:0};talk.voices.set(id,v);
+ track.onended=()=>{if(talk.voices.get(id)===v)dropVoice(id);};
+}
+function dropVoice(id){const v=talk.voices.get(id);if(!v)return;try{v.src&&v.src.disconnect();v.g&&v.g.disconnect();v.el.srcObject=null;}catch(_){}talk.voices.delete(id);}
+function dropTalkPeer(id){dropVoice(id);const p=talk.pcs.get(id);if(p){try{p.pc.close();}catch(_){}talk.pcs.delete(id);}}
+async function micOn(){
+ if(talk.track)return true;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){talk.err='This browser has no mic access here';return false;}
+ try{talk.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});}
+ catch(_){talk.err="Couldn't open your mic. Check this page's mic permission.";return false;}
+ talk.err='';talk.track=talk.stream.getAudioTracks()[0];
+ initAudio();if(ac){const src=ac.createMediaStreamSource(talk.stream),an=ac.createAnalyser();an.fftSize=512;src.connect(an);talk.mine={src,an,buf:new Float32Array(512),level:0};}
+ for(const id of net.peers.keys())attachMic(pcFor(id));
+ return true;
+}
+function micOff(){
+ if(!talk.stream)return;
+ for(const t of talk.stream.getTracks())t.stop();
+ for(const p of talk.pcs.values())if(p.sender)p.sender.replaceTrack(null).catch(()=>{});
+ try{talk.mine&&talk.mine.src.disconnect();}catch(_){}
+ talk.stream=null;talk.track=null;talk.mine=null;talk.open=false;
+}
+async function setTalk(on){
+ if(on){if(mode!=='online'||!net.id)return false;if(!(await micOn()))return false;}
+ talk.open=on;if(talk.track)talk.track.enabled=on;
+ if(!on)talk.stopT=performance.now()+6000;
+ return true;
+}
+async function talkDown(){talk.downAt=performance.now();talk.wasOpen=talk.open;if(!talk.open)await setTalk(true);}
+function talkUp(){const held=performance.now()-talk.downAt>350;if(talk.wasOpen||held)setTalk(false);}
+function talkReset(){micOff();for(const id of [...talk.pcs.keys()])dropTalkPeer(id);for(const id of [...talk.voices.keys()])dropVoice(id);}
+addEventListener('visibilitychange',()=>{if(document.hidden)micOff();});
+addEventListener('pagehide',()=>micOff());
+function seatOf(id){return net.seats.findIndex(s=>s[0]===id);}
+function talking(id){
+ if(id===net.id)return !!(talk.mine&&talk.open&&talk.mine.level>TALK_RMS);
+ const v=talk.voices.get(id);return !!(v&&v.level>TALK_RMS);
+}
+function talkTick(){
+ if(!talk.stream&&!talk.voices.size){talk.ducked=false;return;}
+ const rms=x=>{if(!x.an)return 0;x.an.getFloatTimeDomainData(x.buf);let e=0;for(const s of x.buf)e+=s*s;x.level=x.level*.6+Math.sqrt(e/x.buf.length)*.4;return x.level;};
+ let any=false;
+ for(const [id,v] of talk.voices){if(rms(v)>TALK_RMS)any=true;
+  if(v.pan){const i=seatOf(id),p=i>=0&&i<nPlayers?players[i]:null;v.pan.pan.value=p?Math.max(-.8,Math.min(.8,(p.x/PW*2-1)*.8)):0;}}
+ if(talk.mine&&talk.open&&rms(talk.mine)>TALK_RMS)any=true;
+ talk.ducked=any;
+ if(talk.stream&&!talk.open&&performance.now()>talk.stopT)micOff();
+}
 function startPressed(){
  if(mode==='online'){if((state==='lobby'||state==='results')&&net.host)netStart();else if(state==='play')net.ask=!net.ask;}
  else if(state==='menu'||state==='results')startGame();else togglePause();
@@ -490,6 +645,7 @@ function togglePause(){
 }
 const BLOCK=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Slash','Period']);
 addEventListener('keydown',e=>{
+ if(e.target===codein)return;
  if(BLOCK.has(e.code))e.preventDefault();
  if(e.repeat)return;
  keys.add(e.code);
@@ -500,6 +656,7 @@ addEventListener('keydown',e=>{
   return;
  }
  if(e.code==='KeyK'&&(state==='menu'||state==='lobby')){openCal();return;}
+ if(e.code==='KeyV'&&mode==='online'&&net.id){talkDown();return;}
  if(state==='join'){
   if(/^Key[A-Z]$/.test(e.code)&&net.buf.length<4){const c=e.code.slice(3);if(ROOMCH.includes(c))net.buf+=c;}
   else if(e.code==='Backspace')net.buf=net.buf.slice(0,-1);
@@ -509,7 +666,7 @@ addEventListener('keydown',e=>{
  }
  if(state==='connecting'){if(e.code==='Escape')toMenu();return;}
  if(state==='menu'&&mode==='online'){
-  if(e.code==='Digit1'||e.code==='Digit2'){net.lc=+e.code.slice(5);return;}
+  if(/^Digit[0-2]$/.test(e.code)){net.lc=+e.code.slice(5);return;}
   if(e.code==='Enter'||e.code==='KeyC'){createRoom();return;}
   if(e.code==='KeyJ'){openJoin();return;}
  }else if(state==='menu'){
@@ -531,11 +688,11 @@ addEventListener('keydown',e=>{
  }
  for(let k=0;k<mine.length;k++){const i=mine[k];if(i>=nPlayers)continue;if(SCHEMES[k].act.includes(e.code))actPressed(players[i]);if(SCHEMES[k].loop.includes(e.code))loopPressed(players[i]);}
 });
-addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyV'&&mode==='online'&&e.target!==codein)talkUp();});
 addEventListener('blur',()=>keys.clear());
 let btns=[];
-cv.addEventListener('pointerdown',e=>{
- cv.focus();initAudio();
+cv.addEventListener('pointerdown',()=>{cv.focus();initAudio();});
+cv.addEventListener('click',e=>{
  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;
  for(const b of btns)if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){b.fn();break;}
 });
@@ -570,7 +727,7 @@ function update(dt){
  for(let q=0;q<mine.length;q++){
   const i=mine[q];if(i>=nPlayers)continue;
   const p=players[i],S=SCHEMES[q],k=a=>a.some(c=>keys.has(c));
-  let x=(k(S.right)?1:0)-(k(S.left)?1:0)+p.pad.x,y=(k(S.down)?1:0)-(k(S.up)?1:0)+p.pad.y;
+  let x=(k(S.right)?1:0)-(k(S.left)?1:0)+p.pad.x+(q===0?TUI.x:0),y=(k(S.down)?1:0)-(k(S.up)?1:0)+p.pad.y+(q===0?TUI.y:0);
   const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}
   const tx=x*SPEED,ty=y*SPEED,ease=Math.min(1,dt*18);
   p.vx+=(tx-p.vx)*ease;p.vy+=(ty-p.vy)*ease;
@@ -691,7 +848,9 @@ function drawPlayer(p){
  rr(p.x-11,p.y-30+bob,22,10,3);cx.fill();cx.stroke();
  for(const s of [-8,0,8]){cx.beginPath();cx.arc(p.x+s,p.y-33+bob,7,0,6.283);cx.fill();}
  txt('P'+(i+1)+(mode==='online'&&isLocal(i)?' · you':''),p.x,p.y-50+bob,15,PDARK[i],'center',700);
+ if(mode==='online'&&net.seats[i]&&talking(net.seats[i][0]))talkBars(p.x+34,p.y-50+bob,PDARK[i]);
 }
+function talkBars(x,y,c){const t=performance.now()/120;cx.fillStyle=c;for(let k=0;k<3;k++){const h=6+5*(1+Math.sin(t+k*1.3));rr(x+k*6,y-h/2,4,h,2);cx.fill();}}
 function nextFor(i,t){for(const n of song.byP[i])if(!n.kind&&!n.j&&n.t>t-W_OK)return n;return null;}
 function drawLoopBits(t){
  for(const L of song.layers){
@@ -837,8 +996,8 @@ function drawOnlineMenu(){
  txt('Play together from different places.',480,262,18,'#e9cdb8','center',400);
  txt('Each screen can also have a second player on its keyboard.',480,288,18,'#e9cdb8','center',400);
  txt('Players here',170,350,18,'#fbeee0','left',600);
- for(let i=1;i<=2;i++)button(330+(i-1)*70,328,58,44,String(i),net.lc===i,()=>net.lc=i,PCOL[i-1]);
- txt(net.lc>1?'W A S D and Arrows':'W A S D or a gamepad',490,350,16,'#c9b3a6','left',400);
+ for(let i=0;i<=2;i++)button(330+i*70,328,58,44,String(i),net.lc===i,()=>net.lc=i,i?PCOL[i-1]:'#e9cdb8');
+ txt(lcHint(),560,350,16,'#c9b3a6','left',400);
  button(170,410,300,56,'Create a room  (Enter)',true,createRoom);
  button(490,410,300,56,'Join a room  (J)',false,openJoin);
  if(net.err)txt(net.err,480,494,17,'#ff8a80','center',600);
@@ -881,15 +1040,18 @@ function drawLobby(){
  overlay(130,62,700,596);
  txt('Room '+net.code,480,108,46,'#ffd77a','center',700);
  txt(shareLink(),480,150,16,'#e9cdb8','center',400);
- button(380,168,200,38,performance.now()-net.copied<1500?'Copied!':'Copy link',false,copyLink);
+ button(270,168,200,38,performance.now()-net.copied<1500?'Copied!':TUI.on&&navigator.share?'Share link':'Copy link',false,copyLink);
  txt('Chefs',170,250,18,'#fbeee0','left',600);
  for(let i=0;i<4;i++){const x=290+i*130,s=net.seats[i];
   cx.fillStyle=s?PCOL[i]:'#3a2a40';rr(x,228,118,46,12);cx.fill();
   txt(s?'P'+(i+1)+(s[0]===net.id?' · you':''):'open',x+59,251,16,s?'#2a1a2e':'#8f7a8a','center',s?700:400);
-  if(s&&s[0]===net.hostId&&s[1]===0)txt('host',x+59,288,13,'#c9b3a6','center',400);}
+  if(s&&s[0]===net.hostId&&s[1]===0)txt('host',x+59,288,13,'#c9b3a6','center',400);
+  if(s&&s[1]===0&&talking(s[0]))talkBars(x+96,251,'#2a1a2e');}
+ txt(talk.err||(TUI.on?'Hold Talk to speak, tap it to leave your mic open':'Hold V or the Talk button to speak, tap to leave your mic open'),480,216,13,talk.err?'#ff8a80':'#c9b3a6','center',400);
  txt('On this screen',170,330,18,'#fbeee0','left',600);
- for(let i=1;i<=2;i++)button(330+(i-1)*70,308,58,44,String(i),net.lc===i,()=>{net.lc=i;pushSt();refreshSeats();});
- txt(net.lc>1?'W A S D and Arrows':'W A S D or a gamepad',490,330,16,'#c9b3a6','left',400);
+ for(let i=0;i<=2;i++)button(330+i*70,308,58,44,String(i),net.lc===i,()=>{net.lc=i;pushSt();refreshSeats();},i?PCOL[i-1]:'#e9cdb8');
+ txt(lcHint(),560,330,16,'#c9b3a6','left',400);
+ button(490,168,200,38,net.snd?'Sound here: on':'Sound here: off',net.snd,()=>{net.snd=!net.snd;pushSt();});
  const h=net.host;
  txt('Level',170,392,18,'#fbeee0','left',600);
  ['1 · Groove','2 · Looper'].forEach((l,i)=>button(290+i*225,370,213,44,'Level '+l,levelI===i,()=>{if(h){levelI=i;pushSt();}}));
@@ -938,10 +1100,56 @@ function draw(){
 }
 menuLayout=randomLayout(null);
 let last=performance.now();
-function frame(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;pollPads();update(dt);netTick(ts);draw();requestAnimationFrame(frame);}
+function frame(ts){const dt=Math.min(.05,(ts-last)/1000);last=ts;pollPads();update(dt);netTick(ts);talkTick();touchTick();soundTick();draw();requestAnimationFrame(frame);}
+/* ---------- touch controls (iPhone, iPad) ---------- */
+const TUI={on:false,x:0,y:0,id:null,cx:0,cy:0,pc:''};
+const tEl=document.getElementById('touch'),stz=document.getElementById('stickzone'),stick=document.getElementById('stick'),knob=document.getElementById('knob');
+const bHit=document.getElementById('bHit'),bLoop=document.getElementById('bLoop'),bMenu=document.getElementById('bMenu'),codein=document.getElementById('codein');
+function touchOn(){if(TUI.on)return;TUI.on=true;document.body.classList.add('touch');tEl.hidden=false;bMenu.hidden=false;}
+if(matchMedia('(pointer: coarse)').matches||QS.has('touch'))touchOn();
+addEventListener('touchstart',touchOn,{passive:true,once:true});
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(_){}
+const unlock=()=>{initAudio();if(ac&&ac.state!=='running'&&state!=='paused')ac.resume();};
+addEventListener('touchend',unlock,{passive:true});addEventListener('click',unlock);
+const tp=()=>mine.length&&mine[0]<nPlayers?players[mine[0]]:null;
+function moveStick(e){
+ let dx=e.clientX-TUI.cx,dy=e.clientY-TUI.cy;const d=Math.hypot(dx,dy),R=52;if(d>R){dx*=R/d;dy*=R/d;}
+ knob.style.transform=`translate(${dx}px,${dy}px)`;const m=Math.hypot(dx,dy)/R;TUI.x=m<.18?0:dx/R;TUI.y=m<.18?0:dy/R;
+}
+stz.addEventListener('pointerdown',e=>{
+ e.preventDefault();unlock();TUI.id=e.pointerId;try{stz.setPointerCapture(e.pointerId);}catch(_){}
+ const r=stz.getBoundingClientRect();TUI.cx=e.clientX;TUI.cy=e.clientY;stick.style.left=(e.clientX-r.left)+'px';stick.style.top=(e.clientY-r.top)+'px';moveStick(e);
+});
+stz.addEventListener('pointermove',e=>{if(e.pointerId===TUI.id)moveStick(e);});
+const endStick=e=>{if(e.pointerId!==TUI.id)return;TUI.id=null;TUI.x=TUI.y=0;knob.style.transform='';stick.style.left='50%';stick.style.top='50%';};
+stz.addEventListener('pointerup',endStick);stz.addEventListener('pointercancel',endStick);
+bHit.addEventListener('pointerdown',e=>{e.preventDefault();unlock();if(state==='calib'){calTap(e.timeStamp);return;}const p=tp();if(p)actPressed(p);});
+bLoop.addEventListener('pointerdown',e=>{e.preventDefault();const p=tp();if(p)loopPressed(p);});
+bMenu.addEventListener('click',e=>{
+ e.preventDefault();
+ if(state==='play'||state==='paused'){if(mode==='online')net.ask=!net.ask;else togglePause();}
+ else if(state==='calib')state=cal.prev;else if(state==='join')state='menu';else if(state==='connecting')toMenu();
+ else if(state==='results'){if(mode==='online')backToLobby();else state='menu';}
+});
+codein.addEventListener('input',()=>{net.buf=[...codein.value.toUpperCase()].filter(c=>ROOMCH.includes(c)).join('').slice(0,4);codein.value=net.buf;});
+codein.addEventListener('keydown',e=>{if(e.key==='Enter'&&net.buf.length===4){codein.blur();netConnect(net.buf);}});
+const bTalk=document.getElementById('bTalk');
+bTalk.addEventListener('pointerdown',e=>{e.preventDefault();unlock();try{bTalk.setPointerCapture(e.pointerId);}catch(_){}talkDown();});
+bTalk.addEventListener('pointerup',()=>talkUp());bTalk.addEventListener('pointercancel',()=>talkUp());
+bTalk.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')e.preventDefault();});
+function touchTick(){
+ const tv=mode==='online'&&!!net.id;if(bTalk.hidden===tv)bTalk.hidden=!tv;
+ if(tv){bTalk.classList.toggle('on',talk.open);bTalk.classList.toggle('live',talking(net.id));bTalk.setAttribute('aria-pressed',String(talk.open));
+  const lab=talk.open?'Talking':TUI.on?'Talk':'Talk (V)';const sp=bTalk.lastChild;if(sp.textContent!==lab)sp.textContent=lab;}
+ if(!TUI.on)return;
+ const showCode=state==='join';if(codein.hidden===showCode){codein.hidden=!showCode;if(showCode)codein.value=net.buf;else codein.blur();}
+ const pc=PCOL[mine[0]||0];if(pc!==TUI.pc){TUI.pc=pc;bHit.style.setProperty('--pc',pc);}
+ const lv=levelI?'visible':'hidden';if(bLoop.style.visibility!==lv)bLoop.style.visibility=lv;
+}
 if(QS.has('debug'))window.__bo=()=>({state,mode,nPlayers,mine,host:net.host,off:net.off,rtt:net.rtt,score,streak,miss:stats&&stats.miss,t:inGame()?now():null,
  sig:song?song.byP.map(a=>a.filter(n=>!n.kind).map(n=>n.id).join(',')).join('|'):'',seats:net.seats,lay:INSTS.map(k=>menuLayout[k]).join(','),
- hits:song?song.notes.filter(n=>n.j&&n.j!=='miss').length:0,ps:players.slice(0,nPlayers).map(p=>[p.x|0,p.y|0]),perf:performance.now(),dbg,lat:lat(),lead:leadTime()});
+ hits:song?song.notes.filter(n=>n.j&&n.j!=='miss').length:0,ps:players.slice(0,nPlayers).map(p=>[p.x|0,p.y|0]),perf:performance.now(),dbg,lat:lat(),lead:leadTime(),voices:[...talk.voices].map(([id,v])=>[id,+(v.level||0).toFixed(3)]),mic:!!talk.stream,open:talk.open,ducked:talk.ducked,pcs:[...talk.pcs.values()].map(p=>p.pc.connectionState),err:talk.err,mineLv:talk.mine?+talk.mine.level.toFixed(3):null,
+ ssrc:[...talk.pcs.values()].map(p=>p.pc.getReceivers().map(r=>(r.getSynchronizationSources()[0]||{}).audioLevel))});
 {const rc=(QS.get('room')||'').toUpperCase();if(/^[A-Z]{4}$/.test(rc)&&[...rc].every(c=>ROOMCH.includes(c))){mode='online';net.buf=rc;state='join';}}
 fit();
 (document.fonts?document.fonts.load('600 20px Fredoka').catch(()=>{}):Promise.resolve()).finally(()=>requestAnimationFrame(frame));
