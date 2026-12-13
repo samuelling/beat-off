@@ -1,6 +1,6 @@
 # Beat-Off
 
-A couch (and soon online) co-op rhythm game set in a busy kitchen. One to four chefs run between drum stations; cards on the right show each player's next instrument with a draining timer, and hitting the station right as the bar runs out plays the drum and builds the shared groove. Level 2 adds a looper: record a bar of your part, loop it, and run on to layer up the song.
+A co-op rhythm game for one to eight chefs, on one screen or online. Chefs run between drum stations; cards on the right show each player's next instrument with a draining timer, and hitting the station right as the bar runs out plays the drum and builds the shared groove. The Looper style adds recording: play a bar of your part, loop it, and run on to layer up the song. Seven places, each with its own look and its own take on the song.
 
 Made by Jan Brascamp and Sam Ling.
 
