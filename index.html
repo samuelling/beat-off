@@ -1134,7 +1134,7 @@ function nextFor(i,t){for(const n of song.byP[i])if(!n.kind&&!n.j&&n.t>t-W_OK)re
 /* your ring: a solid ring on the station of your next note; a second ring closes onto it over the last bar.
    hit as they meet. a faint dotted ring shows the station after that. */
 const ringR=i=>36+i*6;
-function ring(x,y,r){cx.beginPath();cx.arc(x,y,r,0,6.283);cx.stroke();}
+function circ(x,y,r){cx.beginPath();cx.arc(x,y,r,0,6.283);cx.stroke();}
 function badge(x,y,s,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,10,0,6.283);cx.fill();cx.strokeStyle='#2a1a2e';cx.lineWidth=2;cx.stroke();txt(s,x,y+1,13,'#2a1a2e','center',700);}
 function drawTargets(t){
  const B=song.bar,bp=Math.max(0,1-(((t/song.beat)%1+1)%1)*5);
@@ -1142,11 +1142,11 @@ function drawTargets(t){
   const up=[];for(const n of song.byP[i]){if(n.kind||n.j||n.t<=t-W_OK)continue;if(n.t-t>B*2)break;up.push(n);if(up.length>=2)break;}
   if(!up.length)continue;
   const c=PCOL[i],R=ringR(i),n=up[0],m=up[1],sp=stationPos(n.inst,n.t),y=sp.y-2,dt=n.t-t;
-  if(m&&m.inst!==n.inst){const q=stationPos(m.inst,m.t);cx.globalAlpha=.55;cx.strokeStyle=c;cx.lineWidth=3;cx.lineCap='round';cx.setLineDash([1,8]);ring(q.x,q.y-2,R);cx.setLineDash([]);cx.lineCap='butt';cx.globalAlpha=1;}
-  cx.globalAlpha=.5;cx.strokeStyle='#2a1a2e';cx.lineWidth=9;ring(sp.x,y,R);cx.globalAlpha=1;
-  cx.strokeStyle=c;cx.lineWidth=5;if(dt>B){cx.setLineDash([9,6]);cx.lineDashOffset=-t*30;}ring(sp.x,y,R);cx.setLineDash([]);
+  if(m&&m.inst!==n.inst){const q=stationPos(m.inst,m.t);cx.globalAlpha=.55;cx.strokeStyle=c;cx.lineWidth=3;cx.lineCap='round';cx.setLineDash([1,8]);circ(q.x,q.y-2,R);cx.setLineDash([]);cx.lineCap='butt';cx.globalAlpha=1;}
+  cx.globalAlpha=.5;cx.strokeStyle='#2a1a2e';cx.lineWidth=9;circ(sp.x,y,R);cx.globalAlpha=1;
+  cx.strokeStyle=c;cx.lineWidth=5;if(dt>B){cx.setLineDash([9,6]);cx.lineDashOffset=-t*30;}circ(sp.x,y,R);cx.setLineDash([]);
   if(dt<B&&dt>-W_OK){const f=Math.max(0,dt/B),r=R+f*100;
-   cx.globalAlpha=Math.min(1,1.2-f*.6);cx.strokeStyle='#2a1a2e';cx.lineWidth=11;ring(sp.x,y,r);cx.strokeStyle=c;cx.lineWidth=6+bp*3;ring(sp.x,y,r);cx.globalAlpha=1;}
+   cx.globalAlpha=Math.min(1,1.2-f*.6);cx.strokeStyle='#2a1a2e';cx.lineWidth=11;circ(sp.x,y,r);cx.strokeStyle=c;cx.lineWidth=6+bp*3;circ(sp.x,y,r);cx.globalAlpha=1;}
   badge(sp.x+R*.7,y-R*.7,String(i+1),c);
  }
 }
