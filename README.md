@@ -1,6 +1,6 @@
 # Beat-Off
 
-A co-op rhythm game for one to eight chefs, on one screen or online. Chefs run between drum stations; cards on the right show each player's next instrument with a draining timer, and hitting the station right as the bar runs out plays the drum and builds the shared groove. The Looper style adds recording: play a bar of your part, loop it, and run on to layer up the song. Seven places, each with its own look and its own take on the song.
+A co-op rhythm game for one to eight chefs, on one screen or online. Chefs run between drum stations; a ring in your color marks the station of your next note, a second ring closes onto it, and hitting the station as the rings meet plays the drum and builds the shared groove. The Looper style adds recording: play a bar of your part, loop it, and run on to layer up the song. Seven places, each with its own look and its own take on the song.
 
 Made by Jan Brascamp and Sam Ling.
 
@@ -49,7 +49,7 @@ Teammates on the beat: when a chef is standing at the station for their next not
 
 ## Timing
 
-Hits are judged, and cards drawn, against the time you *hear*, not the time the sound is scheduled, so Bluetooth speakers don't cost you Perfects. By default the delay comes from the browser (`outputLatency + baseLatency`). The **Timing check** (K, from the menu or lobby) plays 16 beats; you tap along and it stores the median offset in this browser, which also covers keyboard and reaction lag.
+Hits are judged, and rings drawn, against the time you *hear*, not the time the sound is scheduled, so Bluetooth speakers don't cost you Perfects. By default the delay comes from the browser (`outputLatency + baseLatency`). The **Timing check** (K, from the menu or lobby) plays 16 beats; you tap along and it stores the median offset in this browser, which also covers keyboard and reaction lag.
 
 Messages go through the small room relay on Sam's Cloudflare account (`crush-commando-mp.samuelling.workers.dev`, shared with Crush Commando, Brick Ninja and Slots Versus Resources). Rooms are prefixed `beatoff-` there. To test against a local relay, add `?server=ws://localhost:8787`; `&debug=1&bot=1` exposes `window.__bo()` and lets the chefs play themselves.
 

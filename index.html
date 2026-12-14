@@ -13,8 +13,8 @@
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;background:#3b1424 radial-gradient(circle at 50% 0,#5a1f33,#2a0e19 70%);color:#fbeee0;font:16px/1.5 Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px;overflow-x:clip}
-.frame{width:min(100%,calc((100vh - 110px)*16/9));min-width:min(100%,560px);border-radius:22px;padding:10px;background:#f4e3c8;box-shadow:0 18px 50px #0008,inset 0 -6px 0 #d8bf98}
-canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:14px;background:#2a1a2e;outline:none}
+.frame{width:min(100%,calc((100vh - 110px)*4/3));min-width:min(100%,560px);border-radius:22px;padding:10px;background:#f4e3c8;box-shadow:0 18px 50px #0008,inset 0 -6px 0 #d8bf98}
+canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:14px;background:#2a1a2e;outline:none}
 canvas:focus-visible{box-shadow:0 0 0 3px #ffc531}
 p{margin:0;max-width:1000px;text-align:center;color:#e9cdb8;font-size:15px}
 b{color:#ffd77a;font-weight:600}
@@ -22,7 +22,7 @@ b{color:#ffd77a;font-weight:600}
 body.touch{height:100dvh;min-height:0;justify-content:flex-start;gap:8px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
  padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
 body.touch p{display:none}
-body.touch .frame{width:min(100%,calc((100dvh - 12px)*16/9));min-width:0;padding:4px;border-radius:12px;flex:none}
+body.touch .frame{width:min(100%,calc((100dvh - 12px)*4/3));min-width:0;padding:4px;border-radius:12px;flex:none}
 #touch{width:100%;flex:1;min-height:150px;display:flex;align-items:center;gap:12px;touch-action:none}
 #touch[hidden]{display:none}
 #stickzone{flex:1;align-self:stretch;position:relative;border-radius:18px;background:#ffffff0a;touch-action:none}
@@ -59,11 +59,11 @@ body:not(.touch) #bTalk{right:max(8px,env(safe-area-inset-right))}
 <button id="bMenu" type="button" aria-label="Menu" hidden>☰</button>
 <button id="bTalk" type="button" aria-pressed="false" hidden><i></i><i></i><i></i><span>Talk</span></button>
 <input id="codein" hidden maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code">
-<p>Click the game, pick a level, players and tempo, then press <b>Enter</b>. Move with your keys, stand at the station on your card and hit <b>exactly when its bar runs out</b>. In Level 2, press your <b>loop key</b> to keep a part playing while you move on. <b>Esc</b> pauses. Gamepads work too: stick to move, A to hit, B or X to loop. Choose <b>Online</b> to make a room and send friends the link.</p>
+<p>Click the game, pick a level, players and tempo, then press <b>Enter</b>. Move with your keys, go to the station your colored ring is on and hit <b>exactly as the shrinking ring closes on it</b>. In Level 2, press your <b>loop key</b> to keep a part playing while you move on. <b>Esc</b> pauses. Gamepads work too: stick to move, A to hit, B or X to loop. Choose <b>Online</b> to make a room and send friends the link.</p>
 <script>
 {
 const cv=document.getElementById('game'),cx=cv.getContext('2d');
-const W=1280,H=720,PW=960;
+const W=960,H=720,PW=960;
 let scale=1;
 function fit(){const r=cv.getBoundingClientRect();const d=window.devicePixelRatio||1;cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.width*H/W*d));scale=cv.width/W;}
 const ro=new ResizeObserver(fit);ro.observe(cv);
@@ -352,7 +352,7 @@ function setupGame(lead){
 }
 const now=()=>ac?ac.currentTime-t0:0;
 /* What you hear lags what's scheduled by your speakers' delay (Bluetooth can add 150 ms or more).
- Hits are judged, and cards drawn, on the time you hear; sound is still scheduled on now().
+ Hits are judged, and rings drawn, on the time you hear; sound is still scheduled on now().
  The delay is read from the browser, or set by the tap-along timing check, which also covers
  keyboard and reaction lag and is kept in this browser. */
 const LAT={auto:0,cal:null};
@@ -1052,7 +1052,6 @@ const THEMES=[
  }}
 ];
 let TH=THEMES[0],themeI=0;
-const SIDE={beach:'#0b3550',bathroom:'#103a30',work:'#1c2342',basement:'#18181b',party:'#3a0a14',shed:'#26170b',kitchen:'#2a1a2e'};
 const placeName=i=>'Beat-Off '+THEMES[i].where;
 function applyTheme(i){
  themeI=Math.max(0,Math.min(THEMES.length-1,i|0));TH=THEMES[themeI];
@@ -1132,6 +1131,37 @@ function drawPlayer(p){
 }
 function talkBars(x,y,c){const t=performance.now()/120;cx.fillStyle=c;for(let k=0;k<3;k++){const h=6+5*(1+Math.sin(t+k*1.3));rr(x+k*6,y-h/2,4,h,2);cx.fill();}}
 function nextFor(i,t){for(const n of song.byP[i])if(!n.kind&&!n.j&&n.t>t-W_OK)return n;return null;}
+/* your ring: a solid ring on the station of your next note; a second ring closes onto it over the last bar.
+   hit as they meet. a faint dotted ring shows the station after that. */
+const ringR=i=>36+i*6;
+function ring(x,y,r){cx.beginPath();cx.arc(x,y,r,0,6.283);cx.stroke();}
+function badge(x,y,s,c){cx.fillStyle=c;cx.beginPath();cx.arc(x,y,10,0,6.283);cx.fill();cx.strokeStyle='#2a1a2e';cx.lineWidth=2;cx.stroke();txt(s,x,y+1,13,'#2a1a2e','center',700);}
+function drawTargets(t){
+ const B=song.bar,bp=Math.max(0,1-(((t/song.beat)%1+1)%1)*5);
+ for(let i=0;i<nPlayers;i++){
+  const up=[];for(const n of song.byP[i]){if(n.kind||n.j||n.t<=t-W_OK)continue;if(n.t-t>B*2)break;up.push(n);if(up.length>=2)break;}
+  if(!up.length)continue;
+  const c=PCOL[i],R=ringR(i),n=up[0],m=up[1],sp=stationPos(n.inst,n.t),y=sp.y-2,dt=n.t-t;
+  if(m&&m.inst!==n.inst){const q=stationPos(m.inst,m.t);cx.globalAlpha=.55;cx.strokeStyle=c;cx.lineWidth=3;cx.lineCap='round';cx.setLineDash([1,8]);ring(q.x,q.y-2,R);cx.setLineDash([]);cx.lineCap='butt';cx.globalAlpha=1;}
+  cx.globalAlpha=.5;cx.strokeStyle='#2a1a2e';cx.lineWidth=9;ring(sp.x,y,R);cx.globalAlpha=1;
+  cx.strokeStyle=c;cx.lineWidth=5;if(dt>B){cx.setLineDash([9,6]);cx.lineDashOffset=-t*30;}ring(sp.x,y,R);cx.setLineDash([]);
+  if(dt<B&&dt>-W_OK){const f=Math.max(0,dt/B),r=R+f*100;
+   cx.globalAlpha=Math.min(1,1.2-f*.6);cx.strokeStyle='#2a1a2e';cx.lineWidth=11;ring(sp.x,y,r);cx.strokeStyle=c;cx.lineWidth=6+bp*3;ring(sp.x,y,r);cx.globalAlpha=1;}
+  badge(sp.x+R*.7,y-R*.7,String(i+1),c);
+ }
+}
+/* looper: above your chef, from the recorded bar on, until you press loop */
+function drawLoopAsk(t){
+ for(const L of song.layers){
+  if(L.armed||L.p>=nPlayers||t<L.recStart||t>=song.loopEnd)continue;
+  const p=players[L.p],x=p.x,y=p.y-80,c=PCOL[L.p],late=t>=L.recEnd,f=Math.max(0,Math.min(1,(L.recEnd-t)/(L.recEnd-L.recStart)));
+  cx.globalAlpha=late?.65+.35*Math.sin(t*10):1;
+  cx.fillStyle='#2a1a2e';cx.beginPath();cx.arc(x,y,17,0,6.283);cx.fill();sym('loop',x,y,10,c);
+  cx.strokeStyle=c;cx.lineWidth=4;cx.beginPath();cx.arc(x,y,21,-Math.PI/2,-Math.PI/2+6.283*(late?1:f));cx.stroke();
+  const k=scheme(L.p).lk;cx.font='700 15px Fredoka, sans-serif';cx.textAlign='left';cx.lineWidth=4;cx.strokeStyle='#2a1a2e';cx.strokeText(k,x+27,y+1);txt(k,x+27,y+1,15,c,'left',700);
+  cx.globalAlpha=1;
+ }
+}
 function drawLoopBits(t){
  for(const L of song.layers){
   const sp=stationPos(L.inst),c=PCOL[L.p];
@@ -1165,85 +1195,38 @@ function drawWorld(){
  drawRoom();
  const playing=inGame();
  const t=playing?Math.max(-1,ht()):0;
- if(playing){
-  for(let i=0;i<nPlayers;i++){
-   const n=nextFor(i,t);if(!n||n.t-t>song.bar*2)continue;const sp=stationPos(n.inst,n.t);
-   cx.strokeStyle=PCOL[i];cx.lineWidth=4;cx.setLineDash([8,6]);cx.lineDashOffset=-t*30;rr(sp.x-34-i*3,sp.y-36-i*3,68+i*6,68+i*6,14);cx.stroke();cx.setLineDash([]);
-   const ah=(n.t-t)/(song.beat*2);
-   if(ah<1&&ah>-.1){cx.globalAlpha=Math.min(1,1-ah+.2);cx.lineWidth=5;cx.beginPath();cx.arc(sp.x,sp.y-2,30+Math.max(0,ah)*70,0,6.283);cx.stroke();cx.globalAlpha=1;}
-  }
- }
  for(const k of INSTS)drawStation(k,curPos(k));
  if(playing&&song.layers)drawLoopBits(t);
+ if(playing)drawTargets(t);
  const ps=players.slice(0,nPlayers).sort((a,b)=>a.y-b.y);
  for(const p of ps){
   drawPlayer(p);
   if(playing){const n=nextFor(p.i,t);if(n&&n.t-t<song.bar*2){const sp=stationPos(n.inst,n.t),dx=sp.x-p.x,dy=sp.y-p.y,d=Math.hypot(dx,dy);
    if(d>RANGE){const ux=dx/d,uy=dy/d,ax=p.x+ux*34,ay=p.y+uy*34;cx.fillStyle=PCOL[p.i];cx.strokeStyle='#2a1a2e';cx.lineWidth=2;cx.beginPath();cx.moveTo(ax+ux*12,ay+uy*12);cx.lineTo(ax-uy*8,ay+ux*8);cx.lineTo(ax+uy*8,ay-ux*8);cx.closePath();cx.fill();cx.stroke();}}}
  }
+ if(playing&&song.layers)drawLoopAsk(t);
  drawLight();
  for(const q of parts){cx.globalAlpha=Math.max(0,q.l);cx.fillStyle=q.c;cx.beginPath();cx.arc(q.x,q.y,q.r,0,6.283);cx.fill();}
  cx.globalAlpha=1;
  for(const q of popups){cx.globalAlpha=1-q.t/.9;cx.lineWidth=5;cx.strokeStyle='#2a1a2e';cx.font='700 22px Fredoka, sans-serif';cx.textAlign='center';cx.strokeText(q.txt,q.x,q.y-q.t*40);txt(q.txt,q.x,q.y-q.t*40,22,q.c,'center',700);}
  cx.globalAlpha=1;
  if(banner){const a=Math.min(1,banner.t*5,(1.6-banner.t)*3);cx.globalAlpha=a;cx.lineWidth=8;cx.strokeStyle='#2a1a2e';cx.font='700 46px Fredoka, sans-serif';cx.textAlign='center';cx.strokeText(banner.txt,PW/2,170);txt(banner.txt,PW/2,170,46,banner.c,'center',700);cx.globalAlpha=1;}
- if(playing&&song.layers&&state==='play'){const tp=loopTip(t);if(tp){
+ if(playing&&state==='play'){const tp=song.layers?loopTip(t):t>=song.bar&&t<song.bar*3?['Follow your ring: be at that station and hit as it closes','#fff3dc']:null;if(tp){
   cx.font='600 19px Fredoka, sans-serif';const w=cx.measureText(tp[0]).width+40;
   cx.fillStyle='#2a1a2ee6';rr(PW/2-w/2,112,w,40,20);cx.fill();cx.strokeStyle=tp[1];cx.lineWidth=2.5;rr(PW/2-w/2,112,w,40,20);cx.stroke();
   txt(tp[0],PW/2,133,19,tp[1],'center',600);}}
  if(playing&&t<song.bar){const nm=placeName(themeI);cx.lineWidth=9;cx.strokeStyle='#2a1a2e';cx.font='700 44px Fredoka, sans-serif';cx.textAlign='center';cx.strokeText(nm,PW/2,160);txt(nm,PW/2,160,44,TH.accent,'center',700);}
  if(playing&&t<song.bar){const b=Math.floor((t)/song.beat);const lab=t<0?'Get ready':['4','3','2','1'][Math.max(0,Math.min(3,b))];cx.lineWidth=10;cx.strokeStyle='#2a1a2e';cx.font='700 90px Fredoka, sans-serif';cx.textAlign='center';cx.strokeText(lab,PW/2,250);txt(lab,PW/2,250,90,'#fff3dc','center',700);}
 }
-function drawSide(){
- const X=PW;cx.fillStyle=SIDE[TH.id]||'#2a1a2e';cx.fillRect(X,0,W-X,H);
- cx.fillStyle=TH.accent;cx.fillRect(X,0,6,H);
- txt('Beat-Off',X+24,30,22,'#ffd77a','left',700);txt(TH.where,X+24,52,14,TH.accent,'left',600);
- if(!inGame()){
-  txt('Your orders show up here:',X+24,90,16,'#e9cdb8','left',400);
-  drawCard(X+24,120,'circle',PCOL[0],.65,true);drawCard(X+100,120,'heart',PCOL[0],1,false);
-  const lines=['A symbol = the station to hit.','The bar beside it drains;','hit when it runs out.','Your color = your order.','Switching station? You get','time to run there.'];
-  lines.forEach((l,i)=>txt(l,X+24,215+i*26,16,'#fbeee0','left',400));
-  if(levelI){
-   drawCard(X+24,385,'loop',PCOL[0],.4,true,1,false,'Q');
-   ['Level 2: the looper.','Play a part; the bar marked','REC is recorded. On the loop','card, press your loop key:','that part keeps playing while','you run to the next one.','Missed notes = gaps in it!'].forEach((l,i)=>txt(l,X+24,465+i*26,16,i?'#fbeee0':'#ffd77a','left',i?400:600));
-  }else{
-   txt('Try it: walk to a station',X+24,380,16,'#ffd77a','left',600);
-   txt('and press your hit key.',X+24,404,16,'#ffd77a','left',600);
-  }
-  return;
- }
- const t=ht();
- txt(score.toLocaleString('en-US'),X+24,78,40,'#fff3dc','left',700);
- txt('x'+mult(),W-24,72,30,mult()>1?'#ffd77a':'#8f7a8a','right',700);
- txt('streak '+streak,W-24,100,15,'#c9b3a6','right',400);
- const prog=Math.max(0,Math.min(1,t/song.end));
- cx.fillStyle='#463048';rr(X+24,118,W-X-48,10,5);cx.fill();cx.fillStyle='#ffd77a';rr(X+24,118,(W-X-48)*prog,10,5);cx.fill();
- for(const s of song.secs){cx.fillStyle='#2a1a2e';cx.fillRect(X+24+(W-X-48)*s.start/song.end-1,118,2,10);}
- txt(song.secs[secAt(Math.max(0,t))].name,X+24,144,14,'#c9b3a6','left',400);
- const cols=nPlayers>4?2:1,rowsN=Math.ceil(nPlayers/cols),LH=Math.min(130,(H-170)/rowsN),colW=(W-X-28-(cols-1)*8)/cols,maxC=cols>1?2:4;
- for(let i=0;i<nPlayers;i++){
-  const y=170+(i%rowsN)*LH,x0=X+14+Math.floor(i/rowsN)*(colW+8);
-  cx.fillStyle='#ffffff14';rr(x0,y,colW,LH-10,14);cx.fill();
-  cx.fillStyle=PCOL[i];rr(x0,y,8,LH-10,4);cx.fill();
-  txt('P'+(i+1)+(mode==='online'&&isLocal(i)?(cols>1?' ·you':' (you)'):''),x0+20,y+20,cols>1?15:17,PCOL[i],'left',700);
-  const ps=stats.per[i];txt(ps.hit+'/'+ps.tot,x0+colW-12,y+20,cols>1?12:14,'#c9b3a6','right',400);
-  const up=[];for(const n of song.byP[i]){if(n.kind){if(n.layer.armed||t>=song.loopEnd)continue;}else if(n.j||n.t<t-W_OK)continue;if(n.t-t>song.bar*2)break;up.push(n);if(up.length>=maxC)break;}
-  const cs=Math.min(cols>1?.8:1,(LH-46)/62);
-  up.forEach((n,j)=>{const f=Math.max(0,Math.min(1,(n.t-t)/(n.t-n.from)));
-   if(n.kind)drawCard(x0+20+j*74*cs,y+36,'loop',PCOL[i],f,j==0,cs,n.t<t&&Math.sin(t*10)>0,scheme(i).lk);
-   else drawCard(x0+20+j*74*cs,y+36,INST[n.inst].sym,PCOL[i],f,j==0,cs,n.t<t);});
-  if(song.layers){const act=song.layers.filter(l=>l.p===i&&l.armed&&!l.done);act.forEach((l,j)=>{const bx=x0+26+j*30,by=y+LH-24;if(by>y+36+56*cs+6){sym('loop',bx,by,8,PCOL[i]);sym(INST[l.inst].sym,bx+14,by,6,'#e9cdb8');}});}
-  if(!up.length)txt(ps.tot?'…':'no part yet',x0+20,y+56,14,'#8f7a8a','left',400);
- }
-}
-function drawCard(x,y,s,c,f,first,k=1,late=false,label=null){
- cx.save();cx.translate(x,y);cx.scale(k,k);
- cx.fillStyle=late?'#fff':'#fff7e6';rr(0,0,50,56,10);cx.fill();
- if(first){cx.strokeStyle=c;cx.lineWidth=4;rr(0,0,50,56,10);cx.stroke();}
- if(label){sym(s,25,23,13,c);txt(label,25,46,12,'#3a2430','center',700);}else sym(s,25,28,15,c);
- cx.fillStyle='#1c1220';rr(54,0,10,56,5);cx.fill();
- const h=56*f;cx.fillStyle=f<.2?'#ffffff':c;rr(54,56-h,10,h,5);cx.fill();
- cx.restore();
+function drawHud(){
+ if(!inGame())return;const t=ht(),m=mult();
+ cx.fillStyle='#0000009c';cx.fillRect(0,0,PW,34);
+ txt(score.toLocaleString('en-US'),16,18,22,'#fff3dc','left',700);
+ txt('x'+m,150,18,20,m>1?'#ffd77a':'#a898a6','left',700);txt('streak '+streak,186,18,14,'#c9b3a6','left',400);
+ const px=330,pw=360,prog=Math.max(0,Math.min(1,t/song.end));
+ cx.fillStyle='#ffffff30';rr(px,13,pw,10,5);cx.fill();cx.fillStyle='#ffd77a';rr(px,13,pw*prog,10,5);cx.fill();
+ for(const sc of song.secs){cx.fillStyle='#00000080';cx.fillRect(px+pw*sc.start/song.end-1,13,2,10);}
+ txt(song.secs[secAt(Math.max(0,t))].name,px+pw+14,18,14,'#e9cdb8','left',400);
 }
 function overlay(x,y,w,h){cx.fillStyle='#2a1a2ee8';rr(x,y,w,h,22);cx.fill();cx.strokeStyle='#ffd77a';cx.lineWidth=3;rr(x,y,w,h,22);cx.stroke();}
 function button(x,y,w,h,label,on,fn,col='#ffd77a'){
@@ -1300,6 +1283,7 @@ function drawSetup(){
   const y=370+i*29;cx.fillStyle=PCOL[i];cx.beginPath();cx.arc(182,y,9,0,6.283);cx.fill();
   txt('P'+(i+1),200,y,17,PCOL[i],'left',700);txt((i===0&&TUI.on?'touch controls or ':'')+SCHEMES[i].label+(levelI?' · '+SCHEMES[i].lk+' loop':''),245,y,17,'#fbeee0','left',400);
  }
+ txt('Your ring marks your next station: hit as the shrinking ring closes on it',480,488,15,'#e9cdb8','center',400);
  button(170,520,140,46,'Back  (Esc)',false,()=>state='menu');
  button(330,516,300,54,'Start  (Enter)',true,startGame,TH.accent);
  button(650,520,160,46,'Timing  (K)',false,openCal);
@@ -1424,7 +1408,7 @@ function drawResults(){
 function draw(){
  cx.setTransform(scale,0,0,scale,0,0);btns=[];
  cx.clearRect(0,0,W,H);
- drawWorld();drawSide();
+ drawWorld();drawHud();
  if(state==='menu')drawWho();else if(state==='where')drawWhere();else if(state==='setup')drawSetup();
  else if(state==='friends')drawFriends();else if(state==='strangers')drawStrangers();
  else if(state==='join')drawJoin();else if(state==='connecting')drawConnecting();else if(state==='lobby')drawLobby();
