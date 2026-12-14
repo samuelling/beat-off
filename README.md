@@ -26,6 +26,20 @@ Each place has its own room art, props, lighting, chef headwear, ambient sounds 
 | Beat-Off in your shed | banjo, anvil and bucket, crickets |
 | Beat-Off in the kitchen | Jan's original Beat Kitchen |
 
+## The crowd
+
+Playing well brings the place to life. A crowd meter in the top strip follows the team's recent hit quality (a running average, so one miss never kills the party), and at each bar line the crowd level moves at most one step:
+
+| Level | Music | Room |
+| --- | --- | --- |
+| 0 | dark, quiet chords and the bass on beat one | as built |
+| 1 | the full bass line | 3 dancers on the empty counters |
+| 2 | the chords open up | lights in the place's own colors, 6 dancers |
+| 3 | an arpeggio in the place's lead voice | moving floor spots, 8 dancers |
+| 4 | offbeat chord stabs, a cheer at the top of each phrase | beat pulse and sparkles, 10 dancers |
+
+It drops a level only when the meter falls well below that level's threshold. Online, the host sends the meter with the score. With reduced motion turned on, the lights are only a calm tint. `&bot=0.6` makes the debug bot hit only 60% of its notes.
+
 ## Controls
 
 | Player | Move | Hit | Loop |
