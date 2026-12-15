@@ -163,18 +163,19 @@ function pad(t,dur,notes,vol=.026,cut=1){
  for(const n of notes)for(const dt of [-7,7]){const o=osc(TH.padWave||'sawtooth',freq(n),t,dur+.45);o.detune.value=dt;o.connect(f);}
 }
 /* the band, by crowd level (decided when each note is scheduled, so it changes on bar lines):
-   0: dark, quiet chords and the bass on beat one   1: the full bass line
+   0: dark, quiet chords and the bass's first note   1: the place's full bass line
    2: the chords open up                             3: an arpeggio in the place's own lead voice
    4: offbeat chord stabs and a cheering crowd at the top of each phrase */
 const ARP=[0,1,2,3,2,1,2,3];
 function bandBar(s,bt,c,hasPad,hasBass){
  const st=s.st,bar=s.bar;
  if(hasPad){s.back.push({t:bt,f:at=>pad(at,bar,CH[c],mlv>=2?.026:.016,mlv>=2?1:.5)});
-  for(let k=0;k<8;k++)s.back.push({t:bt+k*2*st,f:at=>{if(mlv>=3){const ch=CH[c];arp(at,ch[ARP[k]%ch.length],k);}}});}
- if(hasBass){s.back.push({t:bt,f:at=>bass(at,ROOT[c])},{t:bt+7*st,f:at=>{if(mlv>=1)bass(at,ROOT[c],.2);}},{t:bt+10*st,f:at=>{if(mlv>=1)bass(at,FIFTH[c],.26);}});
-  for(const k of [2,6,10,14])s.back.push({t:bt+k*st,f:at=>{if(mlv>=4)stab(at,CH[c]);}});
+  for(let k=0;k<8;k++)s.back.push({t:bt+sw(k*2)*st,f:at=>{if(mlv>=3){const ch=CH[c];arp(at,ch[ARP[k]%ch.length],k);}}});}
+ if(hasBass){(GBL?GBL[c]:GBP).forEach(([k,d,v],j)=>s.back.push({t:bt+sw(k)*st,f:at=>{if(j===0||mlv>=1)bass(at,bnote(d,c),v||(j?.22:.32));}}));
+  for(const k of [2,6,10,14])s.back.push({t:bt+sw(k)*st,f:at=>{if(mlv>=4)stab(at,CH[c]);}});
   if(c===0)s.back.push({t:bt,f:at=>{if(mlv>=4)cheer(at);}});}
 }
+function bnote(d,c){return d==='r'?ROOT[c]:d==='f'?FIFTH[c]:d==='o'?ROOT[c].replace(/\d$/,m=>+m+1):d;}
 function arp(t,n,k){(VOICES[TH.voice]||VOICES.chime)(t,k%4?.22:.3,freq(n)*2);}
 function stab(t,notes){const f=filt('lowpass',2400,.7),g=gn();env(g,t,.045*(TH.padVol||1),.004,.15);f.connect(g).connect(master);for(const n of notes)osc(TH.padWave||'sawtooth',freq(n)*2,t,.22).connect(f);}
 function cheer(t){
@@ -208,17 +209,27 @@ let TOMP=['G3','E3','D3','C3'];
 const P=(inst,steps)=>steps.map(s=>[s,inst]);
 const mel=b=>MEL[b%4].map(([s,p])=>[s,'chime',p]);
 const toms=steps=>steps.map((s,i)=>[s,'tom',TOMP[i%4]]);
+/* each place's own song: drum parts, bass line, swing and ending (in TH.song), on one shared
+   arrangement. Every part may be a list of 16th steps or a function of the bar. The defaults are
+   the kitchen's, Jan's original. */
+const DRDEF={k1:[0,8],kv:b=>b%2?[0,8,10]:[0,8],k4:[0,4,8,12],kc:[0,6,8],sn:[4,12],hh:[2,6,10,14],hc:[2,6,10,14],
+ sh:[2,6,10,14],shb:[4,12],cl:[12],acc:b=>b%2==0?P('cowbell',[0]):[],fin:[0,10],fill:[8,10,12,14],
+ lsh:[3,7,11,15],lcl:b=>b%2?[12]:[10,12],ltom:b=>b%2?[]:[10,12,14],lcb:b=>b%2?[6]:[0,10],ltp:['G3','E3','C3']};
+const GBP0=[[0,'r',.32],[7,'r',.2],[10,'f',.26]],GEND0={ch:['C3','E3','G3','B3','D4'],bass:'C2',mel:'C6'};
+let GDR=DRDEF,GSW=0,GBP=GBP0,GBL=null,GEND=GEND0;
+const V=(x,b)=>typeof x==='function'?x(b):x;
+const sw=x=>x+(x%4===2?GSW:0);   // swing: the offbeat 8ths come late
 const SECS=[
  {name:'Count-in',bars:1,fn:()=>[],count:true},
- {name:'Intro',bars:4,fn:b=>P('kick',[0,8]),pad:1},
- {name:'Verse',bars:4,fn:b=>[...P('kick',[0,8]),...P('snare',[4,12]),...(b==3?P('clap',[14]):[])],pad:1,bass:1},
- {name:'Verse II',bars:4,shuffle:1,fn:b=>[...P('kick',b%2?[0,8,10]:[0,8]),...P(b<2?'snare':'clap',[4,12]),...P('hat',[2,6,10,14])],pad:1,bass:1},
- {name:'Build',bars:4,fn:b=>b<3?[...P('kick',[0,4,8,12]),...P('snare',[4,12]),...P('shaker',[2,6,10,14]),...(b==2?P('cowbell',[0]):[])]:[...P('kick',[0,4,8]),...toms([8,10,12,14])],pad:1,bass:1},
- {name:'Chorus',bars:4,shuffle:1,fn:b=>[...P('kick',[0,6,8]),...P(b<2?'snare':'clap',[4,12]),...P('hat',[2,6,10,14]),...mel(b),...(b%2==0?P('cowbell',[0]):[])],pad:1,bass:1},
- {name:'Chorus II',bars:4,fn:b=>[...P('kick',[0,6,8]),...P('snare',b==3?[4]:[4,12]),...P('clap',[12]),...P('shaker',[2,6,10,14]),...mel(b),...(b==3?toms([12,14]):[])],pad:1,bass:1},
- {name:'Breakdown',bars:4,shuffle:1,fn:b=>[...P('kick',[0]),...P('shaker',[4,12]),...mel(b),...(b==3?P('cowbell',[8,10]):[])],pad:1},
- {name:'Finale',bars:4,shuffle:1,fn:b=>b<3?[...P('kick',[0,6,8]),...P('snare',[4,12]),...P('clap',[4,12]),...P('hat',[2,6,10,14]),...mel(b),...P('cowbell',[0,10])]:[...P('kick',[0,6,8]),...P('snare',[4]),...mel(b),...toms([8,10,12,14])],pad:1,bass:1},
- {name:'Outro',bars:1,fn:b=>[...P('kick',[0]),[0,'chime','C6'],...P('cowbell',[0])],outro:1}
+ {name:'Intro',bars:4,fn:b=>P('kick',V(GDR.k1,b)),pad:1},
+ {name:'Verse',bars:4,fn:b=>[...P('kick',V(GDR.k1,b)),...P('snare',V(GDR.sn,b)),...(b==3?P('clap',[14]):[])],pad:1,bass:1},
+ {name:'Verse II',bars:4,shuffle:1,fn:b=>[...P('kick',V(GDR.kv,b)),...P(b<2?'snare':'clap',V(GDR.sn,b)),...P('hat',V(GDR.hh,b))],pad:1,bass:1},
+ {name:'Build',bars:4,fn:b=>b<3?[...P('kick',V(GDR.k4,b)),...P('snare',V(GDR.sn,b)),...P('shaker',V(GDR.sh,b)),...(b==2?P('cowbell',[0]):[])]:[...P('kick',V(GDR.k4,b).filter(x=>x<=8)),...toms(V(GDR.fill,b))],pad:1,bass:1},
+ {name:'Chorus',bars:4,shuffle:1,fn:b=>[...P('kick',V(GDR.kc,b)),...P(b<2?'snare':'clap',V(GDR.sn,b)),...P('hat',V(GDR.hc,b)),...mel(b),...V(GDR.acc,b)],pad:1,bass:1},
+ {name:'Chorus II',bars:4,fn:b=>[...P('kick',V(GDR.kc,b)),...P('snare',b==3?V(GDR.sn,b).filter(x=>x<8):V(GDR.sn,b)),...P('clap',V(GDR.cl,b)),...P('shaker',V(GDR.sh,b)),...mel(b),...(b==3?toms(V(GDR.fill,b).slice(-2)):[])],pad:1,bass:1},
+ {name:'Breakdown',bars:4,shuffle:1,fn:b=>[...P('kick',[0]),...P('shaker',V(GDR.shb,b)),...mel(b),...(b==3?P('cowbell',[8,10]):[])],pad:1},
+ {name:'Finale',bars:4,shuffle:1,fn:b=>b<3?[...P('kick',V(GDR.kc,b)),...P('snare',V(GDR.sn,b)),...P('clap',V(GDR.sn,b)),...P('hat',V(GDR.hc,b)),...mel(b),...P('cowbell',V(GDR.fin,b))]:[...P('kick',V(GDR.kc,b)),...P('snare',V(GDR.sn,b).slice(0,1)),...mel(b),...toms(V(GDR.fill,b))],pad:1,bass:1},
+ {name:'Outro',bars:1,fn:b=>[...P('kick',[0]),[0,'chime',GEND.mel],...P('cowbell',[0])],outro:1}
 ];
 
 let song=null,t0=0,bi=0,mi=0,lastSec=0;
@@ -254,10 +265,10 @@ function buildSong(bpm){
   s.layouts.push(menuLayout);
   for(let b=0;b<sec.bars;b++){
    const bt=(barI+b)*bar,c=b%4;
-   for(const [st16,inst,pitch] of sec.fn(b))s.notes.push({t:bt+st16*st,inst,pitch,sec:si,p:-1,j:null});
+   for(const [st16,inst,pitch] of sec.fn(b))s.notes.push({t:bt+sw(st16)*st,inst,pitch,sec:si,p:-1,j:null});
    if(sec.count)for(const k of [0,4,8,12])s.back.push({t:bt+k*st,f:(at)=>SND.click(at,k?.8:1.2)});
    bandBar(s,bt,c,sec.pad,sec.bass);
-   if(sec.outro){s.back.push({t:bt,f:at=>{pad(at,bar*1.6,['C3','E3','G3','B3','D4'],.03);bass(at,'C2',.4);}});}
+   if(sec.outro){s.back.push({t:bt,f:at=>{pad(at,bar*1.6,GEND.ch,.03);bass(at,GEND.bass,.4);}});}
   }
   barI+=sec.bars;
  });
@@ -291,13 +302,13 @@ function assign(){
 }
 /* ---------- level 2: the looper ---------- */
 const LAYERS=[
- {inst:'kick',L:1,pat:b=>[0,6,8]},
- {inst:'hat',L:1,pat:b=>[2,6,10,14]},
- {inst:'snare',L:1,pat:b=>[4,12]},
- {inst:'shaker',L:1,pat:b=>[3,7,11,15]},
- {inst:'clap',L:2,pat:b=>b%2?[12]:[10,12]},
- {inst:'tom',L:2,pat:b=>b%2?[]:[10,12,14],pitch:['G3','E3','C3']},
- {inst:'cowbell',L:2,pat:b=>b%2?[6]:[0,10]}
+ {inst:'kick',L:1,pat:b=>V(GDR.kc,b)},
+ {inst:'hat',L:1,pat:b=>V(GDR.hc,b)},
+ {inst:'snare',L:1,pat:b=>V(GDR.sn,b)},
+ {inst:'shaker',L:1,pat:b=>V(GDR.lsh,b)},
+ {inst:'clap',L:2,pat:b=>V(GDR.lcl,b)},
+ {inst:'tom',L:2,pat:b=>V(GDR.ltom,b)},
+ {inst:'cowbell',L:2,pat:b=>V(GDR.lcb,b)}
 ];
 function buildLoopSong(bpm){
  const st=60/bpm/4,bar=st*16;
@@ -308,23 +319,23 @@ function buildLoopSong(bpm){
  let minStart=1;
  const pick=(inst,align,off)=>{let bp=0,bs=1e9;for(let p=0;p<nPlayers;p++){const b=align(Math.max(minStart,Math.ceil((free[p].t+trav(free[p].pos,pos(inst))-off)/bar-1e-6)));if(b<bs||(b===bs&&free[p].n<free[bp].n)){bs=b;bp=p;}}return [bp,bs];};
  for(const Ld of LAYERS){
-  const [p,sb]=pick(Ld.inst,b=>b,Ld.pat(0)[0]*st);
+  const [p,sb]=pick(Ld.inst,b=>b,sw(Ld.pat(0)[0]||0)*st);
   const layer={inst:Ld.inst,L:Ld.L,p,startT:sb*bar,recStart:(sb+1)*bar,recEnd:(sb+1+Ld.L)*bar,armed:false,Ls:null,k:0,i:0,done:false,src:[],first:free[p].n===0};
-  for(let b=0;b<1+Ld.L;b++)Ld.pat(b).forEach((x,j)=>{const n={t:(sb+b)*bar+x*st,inst:Ld.inst,pitch:Ld.pitch?Ld.pitch[j]:undefined,p,j:null};s.notes.push(n);if(b>=1)layer.src.push(n);});
+  for(let b=0;b<1+Ld.L;b++)Ld.pat(b).forEach((x,j)=>{const n={t:(sb+b)*bar+sw(x)*st,inst:Ld.inst,pitch:Ld.inst==='tom'?GDR.ltp[j%GDR.ltp.length]:undefined,p,j:null};s.notes.push(n);if(b>=1)layer.src.push(n);});
   s.layers.push(layer);s.secs.push({name:INST[Ld.inst].name+' joins',start:sb*bar});
   free[p]={t:layer.src.length?layer.src[layer.src.length-1].t:layer.recEnd,pos:pos(Ld.inst),n:free[p].n+1};
   minStart=sb+2;
  }
  const [cp,cs]=pick('chime',b=>b+((5-b%4)%4),0);
- for(let b=0;b<8;b++)for(const [x,pt] of MEL[b%4])s.notes.push({t:(cs+b)*bar+x*st,inst:'chime',pitch:pt,p:cp,j:null});
+ for(let b=0;b<8;b++)for(const [x,pt] of MEL[b%4])s.notes.push({t:(cs+b)*bar+sw(x)*st,inst:'chime',pitch:pt,p:cp,j:null});
  const O=cs+8;
- s.notes.push({t:O*bar,inst:'chime',pitch:'C6',p:cp,j:null});
+ s.notes.push({t:O*bar,inst:'chime',pitch:GEND.mel,p:cp,j:null});
  s.secs.push({name:'Chimes solo',start:cs*bar},{name:'Outro',start:O*bar});
  s.loopEnd=O*bar;
  for(const k of [0,4,8,12])s.back.push({t:k*st,f:at=>SND.click(at,k?.8:1.2)});
  const bassFrom=s.layers[2].startT;
  for(let b=1;b<O;b++){const c=(b-1)%4,bt=b*bar;bandBar(s,bt,c,1,bt>=bassFrom);}
- s.back.push({t:O*bar,f:at=>{pad(at,bar*1.6,['C3','E3','G3','B3','D4'],.03);bass(at,'C2',.4);SND.kick(at,.9);SND.cowbell(at,.5);}});
+ s.back.push({t:O*bar,f:at=>{pad(at,bar*1.6,GEND.ch,.03);bass(at,GEND.bass,.4);SND.kick(at,.9);SND.cowbell(at,.5);}});
  s.end=(O+1)*bar+1.2;
  s.notes.sort((a,b)=>a.t-b.t);
  s.byP=[...Array(nPlayers)].map((_,p)=>s.notes.filter(n=>n.p===p));
@@ -940,8 +951,11 @@ function blip(t,f0,f1,dur,vol,type='sine'){const o=osc(type,f0,t,dur+.05),g=gn()
 const THEMES=[
 {id:'beach',where:'on the beach',blurb:'Steel drums, bongos and a sea breeze',accent:'#19a7d6',edge:'#0b5f8a',hat:'straw',
  voice:'steel',tomMul:1.9,tomDec:.16,slap:1,padWave:'triangle',padCut:1400,padVol:.9,rev:[.5,.06],
- ch:[['G3','B3','D4','F#4'],['E3','G3','B3','D4'],['C3','E3','G3','B3'],['D3','F#3','A3','C4']],root:['G1','E1','C2','D2'],fifth:['D2','B1','G2','A1'],
- mel:[[[0,'B5'],[6,'D6'],[10,'G5']],[[0,'G5'],[6,'B5'],[10,'E5']],[[0,'E5'],[6,'G5'],[10,'C6']],[[0,'F#5'],[6,'A5'],[12,'D6']]],tomp:['D4','B3','A3','G3'],
+ ch:[['G3','B3','D4'],['C3','E3','G3','C4'],['D3','F#3','A3','C4'],['G3','B3','D4','G4']],root:['G1','C2','D2','G1'],fifth:['D2','G2','A1','D2'],
+ mel:[[[0,'D6'],[3,'B5'],[6,'G5'],[10,'B5']],[[0,'C6'],[3,'E6'],[6,'C6'],[10,'G5']],[[0,'A5'],[3,'C6'],[6,'D6'],[10,'F#5']],[[0,'G5'],[6,'B5'],[8,'D6'],[12,'G6']]],tomp:['D4','B3','A3','G3'],
+ // calypso: I-IV-V7-I, a bouncing bass, bongos answering the steel drum
+ song:{bass:[[0,'r',.32],[6,'r',.2],[8,'f',.26],[12,'o',.2],[14,'f',.22]],end:{ch:['G2','B2','D3','G3','B3'],bass:'G1',mel:'G5'},
+  dr:{kv:b=>b%2?[0,6,8]:[0,8],kc:[0,6,8,14],acc:b=>[[3,'tom','D4'],[6,'tom','B3'],[11,'tom','D4'],[14,'tom','B3']],lsh:[2,6,10,14],ltom:b=>b%2?[3,6,11,14]:[3,6]}},
  ambEvery:[4.5,6.5],amb:t=>{ambNoise(t,5,'lowpass',700,.4,.05,.45);if(Math.random()<.3)blip(t+1.2,1900,1300,.25,.012,'triangle');},
  room(t){
   cx.fillStyle='#f6d891';cx.fillRect(0,0,PW,H);
@@ -966,8 +980,11 @@ const THEMES=[
  light(t){glow(820,90,260,'#fff6c8',.18);}},
 {id:'bathroom',where:'in the grocery store bathroom',blurb:'Muzak, echoes and a drip you can\'t find',accent:'#2bbf96',edge:'#1d5f50',hat:'roll',
  voice:'ep',padWave:'sine',padCut:1800,padVol:1.3,rev:[1.8,.34],
- ch:[['C3','E3','G3','B3'],['A2','C3','E3','G3'],['D3','F3','A3','C4'],['G2','B2','D3','F3']],root:['C2','A1','D2','G1'],fifth:['G2','E2','A2','D2'],
- mel:[[[0,'E5'],[4,'G5'],[10,'B5']],[[0,'C5'],[6,'E5'],[12,'A5']],[[0,'F5'],[4,'A5'],[10,'C6']],[[0,'D5'],[6,'F5'],[12,'B4']]],tomp:['G3','E3','D3','C3'],
+ ch:[['D3','F3','A3','C4'],['G2','B2','D3','F3'],['C3','E3','G3','B3'],['A2','C#3','E3','G3']],root:['D2','G1','C2','A1'],fifth:['A2','D2','G2','E2'],
+ mel:[[[0,'F5'],[6,'A5'],[14,'C6']],[[4,'B5'],[10,'F5']],[[0,'E5'],[6,'G5'],[12,'B5']],[[2,'C#5'],[8,'E5'],[14,'G5']]],tomp:['G3','E3','D3','C3'],
+ // bossa nova muzak: ii-V-I-VI, the rim clicks a two-bar clave, the bass rocks root and fifth
+ song:{bass:[[0,'r',.3],[6,'f',.2],[8,'f',.24],[14,'r',.2]],end:{ch:['C3','E3','G3','B3','D4'],bass:'C2',mel:'E5'},
+  dr:{kv:b=>[0,6,8],k4:[0,6,8,14],kc:[0,6,8,14],sn:b=>b%2?[4,10]:[0,6,12],acc:b=>b==1?[[10,'cowbell']]:[],fill:[6,10,12,14],lsh:[2,6,10,14],lcl:b=>b%2?[4,10]:[0,6,12]}},
  ambEvery:[1.6,3.8],amb:t=>{blip(t,1500+Math.random()*500,700,.07,.05);if(Math.random()<.12)ambNoise(t+.3,2.4,'bandpass',900,.7,.035,.2);},
  room(t){
   cx.fillStyle='#e3ece6';cx.fillRect(0,0,PW,H);
@@ -990,8 +1007,12 @@ const THEMES=[
  light(t){cx.fillStyle='#c8ffe8';cx.globalAlpha=.07;cx.fillRect(0,0,PW,H);const f=Math.sin(t*13)*Math.sin(t*2.3);if(f>.9){cx.fillStyle='#000';cx.globalAlpha=.22;cx.fillRect(0,0,PW,H);}cx.globalAlpha=1;}},
 {id:'work',where:'at work',blurb:'Smooth office jazz, vibes and a copier',accent:'#5b7fff',edge:'#2c3a66',hat:'headset',
  voice:'vibes',padWave:'sine',padCut:2200,padVol:1.2,rev:[.7,.1],
- ch:[['D3','F#3','A3','C#4'],['B2','D3','F#3','A3'],['E3','G3','B3','D4'],['A2','C#3','E3','G3']],root:['D2','B1','E2','A1'],fifth:['A2','F#2','B2','E2'],
- mel:[[[0,'F#5'],[6,'A5'],[10,'C#6']],[[0,'D5'],[6,'F#5'],[10,'B5']],[[0,'G5'],[6,'B5'],[10,'D6']],[[0,'E5'],[6,'C#5'],[12,'A5']]],tomp:['A3','F#3','E3','D3'],
+ ch:[['E3','G3','B3','D4'],['A2','C#3','E3','G3'],['D3','F#3','A3','C#4'],['B2','D#3','F#3','A3']],root:['E2','A1','D2','B1'],fifth:['B2','E2','A2','F#2'],
+ mel:[[[0,'B5'],[6,'D6'],[10,'E6']],[[4,'C#6'],[10,'A5'],[14,'G5']],[[0,'F#5'],[6,'A5'],[12,'C#6']],[[2,'D#6'],[6,'B5'],[10,'A5']]],tomp:['A3','F#3','E3','D3'],
+ // office swing: ii-V-I-VI7, a walking bass, ride-cymbal hats, everything swung
+ song:{swing:.6,end:{ch:['D3','F#3','A3','C#4','E4'],bass:'D2',mel:'F#5'},
+  bl:[[[0,'E2'],[4,'G2'],[8,'B2'],[12,'A#2']],[[0,'A1'],[4,'C#2'],[8,'E2'],[12,'C#2']],[[0,'D2'],[4,'F#2'],[8,'A2'],[12,'C2']],[[0,'B1'],[4,'D#2'],[8,'F#2'],[12,'F2']]],
+  dr:{kv:b=>b%2?[0,10]:[0,8],kc:[0,10],hh:[0,4,6,8,12,14],hc:[0,4,6,8,12,14],sh:[4,12],acc:b=>b%2?[[10,'cowbell']]:[],fill:[6,10,12,14],lsh:[4,12]}},
  ambEvery:[3,7],amb:t=>{const n=4+Math.random()*8|0;for(let i=0;i<n;i++){const tt=t+i*(.06+Math.random()*.08);const s=ac.createBufferSource();s.buffer=noiseBuf;s.start(tt);s.stop(tt+.02);const g=gn();env(g,tt,.04,.001,.015);s.connect(filt('highpass',3000)).connect(g).connect(master);}
   if(Math.random()<.15){blip(t+.8,1400,1400,.12,.03,'square');blip(t+1.05,1050,1050,.12,.03,'square');}},
  room(t){
@@ -1008,8 +1029,11 @@ const THEMES=[
  }},
 {id:'basement',where:'in your basement',blurb:'Fuzz bass, a furnace and one bare bulb',accent:'#ff8a2e',edge:'#2a2a2e',hat:'lamp',
  voice:'pluck',padWave:'sawtooth',padCut:650,padVol:.9,bassWave:'sawtooth',bassCut:900,bassVol:.8,fuzz:1,kick:1.15,rev:[.45,.16],
- ch:[['E3','G3','B3'],['C3','E3','G3'],['G2','B2','D3'],['D3','F#3','A3']],root:['E1','C2','G1','D2'],fifth:['B1','G2','D2','A1'],
- mel:[[[0,'B4'],[6,'E5'],[10,'G5']],[[0,'C5'],[6,'G4'],[10,'E5']],[[0,'D5'],[6,'B4'],[10,'G4']],[[0,'F#5'],[6,'A4'],[12,'D5']]],tomp:['E3','D3','B2','A2'],
+ ch:[['E3','G3','B3'],['G2','B2','D3'],['A2','C#3','E3'],['C3','E3','G3']],root:['E1','G1','A1','C2'],fifth:['B1','D2','E2','G2'],
+ mel:[[[0,'E5'],[3,'G5'],[6,'A5'],[8,'B5']],[[0,'D5'],[3,'B4'],[6,'D5']],[[0,'C#5'],[3,'E5'],[6,'A5'],[10,'E5']],[[0,'G5'],[6,'E5'],[12,'B4']]],tomp:['E3','D3','B2','A2'],
+ // garage rock: i-III-IV-VI, eighth-note fuzz bass, eighth-note hats in the chorus
+ song:{bass:[[0,'r',.3],[2,'r',.18],[4,'r',.18],[6,'r',.18],[8,'r',.26],[10,'r',.18],[12,'r',.18],[14,'f',.2]],end:{ch:['E2','B2','E3','G3','B3'],bass:'E1',mel:'E5'},
+  dr:{kv:b=>[0,8,10],kc:[0,3,8,10],hh:[0,4,8,12],hc:[0,2,4,6,8,10,12,14],acc:b=>b==3?[[14,'cowbell']]:[],lsh:[0,4,8,12]}},
  ambEvery:[3.6,4.2],amb:t=>{const o=osc('sine',55,t,4.3),g=gn();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.05,t+1.5);g.gain.linearRampToValueAtTime(.0001,t+4.3);o.connect(g).connect(master);ambNoise(t,4.3,'lowpass',180,.5,.05,.5);if(Math.random()<.2)blip(t+2,240,120,.18,.05,'triangle');},
  room(t){
   cx.fillStyle='#807c75';cx.fillRect(0,0,PW,H);
@@ -1029,8 +1053,11 @@ const THEMES=[
  light(t){const bx=480+Math.sin(t*.8)*18,by=330;const g=cx.createRadialGradient(bx,by,90,bx,by,640);g.addColorStop(0,'#00000000');g.addColorStop(1,'#0a0805b0');cx.fillStyle=g;cx.fillRect(0,0,PW,H);glow(bx,by,240,'#ffcf7a',.16);line('#222',2,[[480,0],[bx,by-10]]);disc(bx,by,8,'#fff2b0');glow(bx,by,40,'#fff2b0',.8);}},
 {id:'party',where:'at the holiday party',blurb:'Sleigh bells, glockenspiel and a punch bowl',accent:'#e8463c',edge:'#7d1424',hat:'santa',
  voice:'glock',sleigh:1,padWave:'triangle',padCut:1600,padVol:1.1,rev:[1,.14],
- ch:[['C3','E3','G3','C4'],['A2','C3','E3','A3'],['F2','A2','C3','F3'],['G2','B2','D3','G3']],root:['C2','A1','F1','G1'],fifth:['G2','E2','C2','D2'],
- mel:[[[0,'E6'],[4,'E6'],[8,'G6']],[[0,'C6'],[6,'E6'],[10,'A5']],[[0,'F6'],[4,'A5'],[10,'C6']],[[0,'D6'],[6,'G5'],[12,'B5']]],tomp:['G3','E3','D3','C3'],
+ ch:[['C3','E3','G3','C4'],['A2','C3','E3','A3'],['D3','F3','A3','C4'],['G2','B2','D3','F3']],root:['C2','A1','D2','G1'],fifth:['G2','E2','A2','D2'],
+ mel:[[[0,'E6'],[2,'E6'],[4,'G6'],[8,'C6']],[[0,'A5'],[4,'C6'],[8,'E6'],[12,'C6']],[[0,'F6'],[4,'D6'],[8,'A5']],[[0,'G5'],[4,'B5'],[8,'D6'],[12,'F6']]],tomp:['G3','E3','D3','C3'],
+ // holiday shuffle: I-vi-ii-V7, an oom-pah bass, sleigh bells on swung eighths
+ song:{swing:.5,bass:[[0,'r',.32],[4,'f',.22],[8,'r',.26],[12,'f',.22]],end:{ch:['C3','E3','G3','C4','E4'],bass:'C2',mel:'C6'},
+  dr:{kc:[0,8,10],sh:[0,2,4,6,8,10,12,14],shb:[0,4,8,12],acc:b=>b%2==0?[[6,'cowbell'],[14,'cowbell']]:[],lsh:[0,2,4,6,8,10,12,14]}},
  ambEvery:[3.5,4.5],amb:t=>{ambNoise(t,4.4,'bandpass',480,.7,.03,.5);if(Math.random()<.35){const tt=t+Math.random()*3;blip(tt,2600,2550,.4,.03);blip(tt,3720,3700,.3,.02);}},
  room(t){
   for(let y=0;y<H;y+=28){const r=y/28;for(let x=-((r*53)%120);x<PW;x+=120){cx.fillStyle=(r+Math.floor(x/120))%2?'#a8693a':'#b87a46';cx.fillRect(x,y,120,28);cx.fillStyle='#6e4322';cx.fillRect(x,y,2,28);}cx.fillStyle='#6e432255';cx.fillRect(0,y,PW,2);}
@@ -1049,8 +1076,11 @@ const THEMES=[
  light(t){cx.fillStyle='#ffb36b';cx.globalAlpha=.07;cx.fillRect(0,0,PW,H);cx.globalAlpha=1;}},
 {id:'shed',where:'in your shed',blurb:'Banjo, an anvil, a bucket and crickets',accent:'#c8963e',edge:'#3b2716',hat:'cap',
  voice:'banjo',anvil:1,tomMul:.8,tomDec:.22,slap:1,padWave:'triangle',padCut:1200,padVol:.8,rev:[.35,.1],
- ch:[['G2','B2','D3','G3'],['C3','E3','G3','C4'],['D3','F#3','A3','D4'],['G2','B2','D3','G3']],root:['G1','C2','D2','G1'],fifth:['D2','G2','A1','D2'],
- mel:[[[0,'D5'],[4,'G5'],[10,'B5']],[[0,'E5'],[4,'G5'],[10,'C6']],[[0,'F#5'],[4,'A5'],[10,'D6']],[[0,'B5'],[6,'G5'],[12,'D5']]],tomp:['D3','B2','A2','G2'],
+ ch:[['G2','B2','D3','G3'],['C3','E3','G3','C4'],['G2','B2','D3','G3'],['D3','F#3','A3','C4']],root:['G1','C2','G1','D2'],fifth:['D2','G2','D2','A1'],
+ mel:[[[0,'G5'],[2,'B5'],[4,'D6'],[8,'B5'],[10,'G5']],[[0,'E5'],[2,'G5'],[4,'C6'],[8,'G5']],[[0,'D5'],[2,'G5'],[4,'B5'],[8,'D6']],[[0,'F#5'],[2,'A5'],[4,'C6'],[8,'A5'],[12,'D5']]],tomp:['D3','B2','A2','G2'],
+ // bluegrass boom-chick: I-IV-I-V7, root-fifth bass, banjo rolls, the bucket on the offbeats
+ song:{bass:[[0,'r',.32],[8,'f',.26]],end:{ch:['G2','D3','G3','B3','D4'],bass:'G1',mel:'G5'},
+  dr:{kv:b=>[0,8],kc:[0,4,8,12],sn:[2,6,10,14],hh:[4,12],hc:[4,12],sh:[6,14],shb:[4,12],acc:b=>b%2==0?[[0,'cowbell']]:[],fin:[0,8],lsh:[6,14],lcb:b=>b%2?[]:[0,8]}},
  ambEvery:[1.4,3],amb:t=>{for(let i=0;i<3;i++)blip(t+i*.07,4600,4500,.03,.018);if(Math.random()<.25)for(let i=0;i<3;i++)blip(t+.9+i*.07,4300,4200,.03,.012);},
  room(t){
   for(let x=0;x<PW;x+=34){cx.fillStyle=(x/34)%2?'#8a6338':'#7c5730';cx.fillRect(x,0,34,H);cx.fillStyle='#4f351c';cx.fillRect(x,0,2,H);for(let y=60+(x*7)%120;y<H;y+=240){disc(x+8,y,2,'#3b2716');disc(x+26,y,2,'#3b2716');}}
@@ -1089,6 +1119,7 @@ const placeName=i=>'Beat-Off '+THEMES[i].where;
 function applyTheme(i){
  themeI=Math.max(0,Math.min(THEMES.length-1,i|0));TH=THEMES[themeI];
  CH=TH.ch;ROOT=TH.root;FIFTH=TH.fifth;MEL=TH.mel;TOMP=TH.tomp;
+ const S=TH.song||{};GDR=Object.assign({},DRDEF,TH.song?{ltp:TOMP.slice(0,3)}:{},S.dr||{});GSW=S.swing||0;GBP=S.bass||GBP0;GBL=S.bl||null;GEND=S.end||GEND0;
  applyReverb();try{localStorage.setItem('beatoff.place',String(themeI));}catch(_){}
 }
 const ambS={next:0};
