@@ -14,17 +14,17 @@ Play: https://linglab.org/beat-off
 
 ## Places
 
-Each place has its own room art, props, lighting, chef headwear, ambient sounds and its own take on the song (chords, bass, lead voice, kit sounds, reverb). The floor plan is the same everywhere, so it plays the same.
+Each place has its own room art, props, lighting, chef headwear, ambient sounds and its own song: groove (drum parts, swing), chords, bass line, melody, lead voice, kit sounds and reverb. All songs share one arrangement (intro, verses, build, choruses, breakdown, finale), and the floor plan is the same everywhere, so every place plays the same way.
 
-| Place | Sound |
-| --- | --- |
-| Beat-Off on the beach | steel drum lead, bongos, waves |
-| Beat-Off in the grocery store bathroom | muzak electric piano, big tiled reverb, drips |
-| Beat-Off at work | office-jazz vibraphone, keyboard clatter, a phone |
-| Beat-Off in your basement | fuzz bass, plucked lead, furnace hum, one bare bulb |
-| Beat-Off at the holiday party | glockenspiel, sleigh bells, string lights, clinking glasses |
-| Beat-Off in your shed | banjo, anvil and bucket, crickets |
-| Beat-Off in the kitchen | Jan's original Beat Kitchen |
+| Place | Groove | Sound |
+| --- | --- | --- |
+| Beat-Off on the beach | calypso, I–IV–V7–I in G | steel drum lead, bongos, waves |
+| Beat-Off in the grocery store bathroom | bossa nova, ii–V–I–VI in C | muzak electric piano, big tiled reverb, drips |
+| Beat-Off at work | swing with a walking bass, ii–V–I–VI in D | office-jazz vibraphone, keyboard clatter, a phone |
+| Beat-Off in your basement | garage rock, i–III–IV–VI in E minor | fuzz bass, plucked lead, furnace hum, one bare bulb |
+| Beat-Off at the holiday party | holiday shuffle, I–vi–ii–V7 in C | glockenspiel, sleigh bells, string lights, clinking glasses |
+| Beat-Off in your shed | bluegrass boom-chick, I–IV–I–V7 in G | banjo, anvil and bucket, crickets |
+| Beat-Off in the kitchen | Jan's original Beat Kitchen, in C | chimes |
 
 ## The crowd
 
